@@ -1,6 +1,16 @@
 import { expect, it, vi } from 'vitest'
 vi.mock('@tarojs/taro', () => ({ default: {} }))
-import { createScrollFollow } from './useChatScroll'
+import { createScrollFollow, shiftedScrollTop, keyboardBottomOffset } from './useChatScroll'
+it('keeps the last short reply visible while lifting the conversation', () => {
+  expect(keyboardBottomOffset(183, 50, 100, 388)).toBe(50)
+  expect(keyboardBottomOffset(183, 500, 100, 388)).toBe(183)
+  expect(keyboardBottomOffset(600, 50, 900, 388)).toBe(600)
+})
+it('moves history by the viewport loss and restores it when the keyboard closes', () => {
+  expect(shiftedScrollTop(200, 600, 350)).toBe(450)
+  expect(shiftedScrollTop(450, 350, 600)).toBe(200)
+  expect(shiftedScrollTop(10, 350, 600)).toBe(0)
+})
 it('follows restored messages and layout resizing, but respects manual history reading', () => {
   const state = createScrollFollow()
   state.observe(600, 1200, 600, false)

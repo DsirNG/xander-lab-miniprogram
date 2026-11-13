@@ -1,4 +1,13 @@
 export default {
+  messageEdit: {
+    save: 'Enregistrer',
+    edit: "Modifier",
+    branchHint: "L’envoi crée une branche et conserve la conversation",
+    cancel: "Annuler la modification",
+    rename: "Renommer",
+    titleHint: "Saisissez un titre de 1 à 100 caractères",
+    wait: "Attendez la fin de la réponse",
+  },
   replyActions: {
     copy: 'Copier',
     like: 'J’aime',
@@ -162,6 +171,12 @@ export default {
     thinking: 'Thinking',
     whereShallWeStart: 'Where shall we start?',
     toolCompleted: 'Tool completed',
+    fileCompleted: 'Fichier terminé',
+    fileCopied: 'Contenu copié',
+    documentFile: 'Fichier document',
+    copyFile: 'Copier',
+    openFile: '打开文件',
+    fileNextStepGuide: '文件已准备好。你还可以说“发布到当前博客”或“同步到 CSDN”。',
     emptyResponse: '(Empty response)',
     plans: 'Plans',
     syncingPlans: 'Syncing plans…',

@@ -37,6 +37,7 @@ interface ChatDrawerProps {
   onSearch: (search: string) => void
   onLoadMore: () => void
   onPinned: (conversation: AgentConversation) => void
+  onRenamed: (conversation: AgentConversation) => void
   loadingUser: boolean
   activeId: number | null
   onSelect: (id: number) => void
@@ -79,6 +80,7 @@ export function ChatDrawer({
   onSearch,
   onLoadMore,
   onPinned,
+  onRenamed,
   loadingUser,
   activeId,
   onSelect,
@@ -87,6 +89,8 @@ export function ChatDrawer({
 }: ChatDrawerProps) {
   useLocale()
   const [keyword, setKeyword] = useState('')
+  const [renaming, setRenaming] = useState<AgentConversation | null>(null)
+  const [renameTitle, setRenameTitle] = useState('')
   const [focused, setFocused] = useState(false)
   const [failedAvatar, setFailedAvatar] = useState('')
   const { navBarHeight } = useNavbarLayout()
@@ -135,8 +139,16 @@ export function ChatDrawer({
     try {
       const pinned = Number(conversation.isPinned) === 1
       const choice = await showThemedActionSheet({
-        itemList: [t(pinned ? 'chat.unpinConversation' : 'chat.pinConversation')],
+        itemList: [
+          t(pinned ? 'chat.unpinConversation' : 'chat.pinConversation'),
+          t('messageEdit.rename'),
+        ],
       })
+      if (choice.tapIndex === 1) {
+        setRenaming(conversation)
+        setRenameTitle(conversation.title)
+        return
+      }
       if (choice.tapIndex !== 0) return
       setPendingPin(conversation.id)
       const updated = await agentApi.setPinned(conversation.id, !pinned)
@@ -146,6 +158,28 @@ export function ChatDrawer({
     } finally {
       setPendingPin(null)
       holdUntil.current = Date.now() + 350
+    }
+  }
+
+  const saveRename = async () => {
+    if (!renaming || pendingPin != null) return
+    const title = renameTitle.trim()
+    if (!title || title.length > 100) {
+      Taro.showToast({ title: t('messageEdit.titleHint'), icon: 'none' })
+      return
+    }
+    const session = getSessionVersion()
+    setPendingPin(renaming.id)
+    try {
+      const updated = await agentApi.renameConversation(renaming.id, title)
+      if (session === getSessionVersion()) {
+        onRenamed(updated)
+        setRenaming(null)
+      }
+    } catch (error) {
+      if (error instanceof Error) Taro.showToast({ title: error.message, icon: 'none' })
+    } finally {
+      setPendingPin(null)
     }
   }
 
@@ -363,6 +397,30 @@ export function ChatDrawer({
           </View>
         ) : null}
       </View>
+      {renaming ? (
+        <View className="chat-rename-overlay" catchMove>
+          <View
+            className="chat-rename-backdrop"
+            onClick={() => {
+              if (pendingPin == null) setRenaming(null)
+            }}
+          />
+          <View className="chat-rename-dialog">
+            <Text>{t('messageEdit.rename')}</Text>
+            <Input
+              value={renameTitle}
+              maxlength={100}
+              focus
+              placeholder={t('messageEdit.titleHint')}
+              onInput={event => setRenameTitle(event.detail.value)}
+              onConfirm={() => void saveRename()}
+            />
+            <View ariaRole="button" onClick={() => void saveRename()}>
+              {pendingPin != null ? '…' : t('messageEdit.save')}
+            </View>
+          </View>
+        </View>
+      ) : null}
     </View>
   )
 }

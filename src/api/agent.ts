@@ -2,6 +2,7 @@ import { t } from '@/i18n'
 import { request, requestEventStream, uploadFile } from './http'
 import type { AgentStreamEvent } from './agentSocket'
 import { getLocale, getReplyLanguage } from '@/i18n'
+import { getTimeZone } from '@/utils/timeZone'
 
 export type AgentAttachment = {
   url: string
@@ -32,7 +33,7 @@ export type AgentMessage = {
   id: number
   conversationId: number
   role: 'user' | 'assistant' | 'tool'
-  kind: 'message' | 'thought' | 'answer' | 'tool_call' | 'tool_result'
+  kind: 'message' | 'thought' | 'answer' | 'tool_call' | 'tool_result' | 'artifact' | 'quiz'
   toolName?: string | null
   content: string
   attachments?: AgentAttachment[]
@@ -47,6 +48,16 @@ export type ConversationSnapshot = {
 /** 新消息直接读取 SSE；恢复已有轮次时用 WebSocket 重放持久化事件。 */
 
 export const agentApi = {
+  renameConversation: (id: number, title: string) =>
+    request<AgentConversation>(`/api/agent/conversations/${id}/title`, {
+      method: 'POST',
+      data: { title },
+    }),
+  forkConversation: (id: number, messageId: number, requestId: string, content: string) =>
+    request<ConversationSnapshot>(`/api/agent/conversations/${id}/fork`, {
+      method: 'POST',
+      data: { messageId, requestId, content },
+    }),
   uploadAttachment: (filePath: string) =>
     uploadFile<AgentAttachment>('/api/agent/conversations/attachments', filePath),
   listConversations: async (): Promise<AgentConversation[]> => {
@@ -90,7 +101,7 @@ export const agentApi = {
       `/api/agent/conversations/${id}/messages/stream`,
       {
         method: 'POST',
-        data: { content, attachments, locale: getLocale(), replyLanguage: getReplyLanguage() },
+        data: { content, attachments, locale: getLocale(), replyLanguage: getReplyLanguage(), timeZone: getTimeZone() },
       },
       onEvent,
     ),

@@ -1,4 +1,13 @@
 export default {
+  messageEdit: {
+    save: 'Save',
+    edit: "Edit",
+    branchHint: "Sending creates a branch and keeps the original chat",
+    cancel: "Cancel edit",
+    rename: "Rename",
+    titleHint: "Enter a title of 1–100 characters",
+    wait: "Wait for the current reply to finish",
+  },
   replyActions: {
     copy: 'Copy',
     like: 'Like',
@@ -162,6 +171,12 @@ export default {
     thinking: 'Thinking',
     whereShallWeStart: 'Where shall we start?',
     toolCompleted: 'Tool completed',
+    fileCompleted: 'File completed',
+    fileCopied: 'File content copied',
+    documentFile: 'Document file',
+    copyFile: 'Copy',
+    openFile: 'Open file',
+    fileNextStepGuide: 'Your file is ready. You can also say "Publish to the current blog" or "Sync to CSDN".',
     emptyResponse: '(Empty response)',
     plans: 'Plans',
     syncingPlans: 'Syncing plans…',

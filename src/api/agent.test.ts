@@ -8,6 +8,7 @@ vi.mock('@tarojs/taro', () => ({
 import { request, requestEventStream } from './http'
 import { agentApi } from './agent'
 import { setLocale, setReplyLanguage } from '@/i18n'
+import { getTimeZone } from '@/utils/timeZone'
 
 beforeEach(() => vi.mocked(request).mockReset())
 
@@ -37,11 +38,30 @@ it('sends language preferences separately from the original message', async () =
     '/api/agent/conversations/7/messages/stream',
     {
       method: 'POST',
-      data: { content, attachments: [], locale: 'en', replyLanguage: 'auto' },
+      data: { content, attachments: [], locale: 'en', replyLanguage: 'auto', timeZone: getTimeZone() },
     },
     onEvent,
   )
   setLocale('zh')
+})
+
+it('uses the latest fixed reply language with Chinese UI and Chinese questions', () => {
+  setLocale('zh')
+  setReplyLanguage('en')
+  agentApi.sendMessageStream(7, '你好，介绍一下你自己', [], vi.fn())
+  expect(requestEventStream).toHaveBeenLastCalledWith(
+    '/api/agent/conversations/7/messages/stream',
+    expect.objectContaining({ data: expect.objectContaining({ locale: 'zh', replyLanguage: 'en' }) }),
+    expect.any(Function),
+  )
+  setReplyLanguage('zh')
+  agentApi.sendMessageStream(7, '继续', [], vi.fn())
+  expect(requestEventStream).toHaveBeenLastCalledWith(
+    '/api/agent/conversations/7/messages/stream',
+    expect.objectContaining({ data: expect.objectContaining({ replyLanguage: 'zh' }) }),
+    expect.any(Function),
+  )
+  setReplyLanguage('auto')
 })
 
 it('pins and unpins conversations using the existing server endpoints', async () => {

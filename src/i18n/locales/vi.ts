@@ -1,4 +1,13 @@
 export default {
+  messageEdit: {
+    save: 'Lưu',
+    edit: "Chỉnh sửa",
+    branchHint: "Gửi để tạo nhánh mới và giữ cuộc trò chuyện gốc",
+    cancel: "Hủy chỉnh sửa",
+    rename: "Đổi tên",
+    titleHint: "Nhập tên từ 1–100 ký tự",
+    wait: "Chờ phản hồi hiện tại hoàn tất",
+  },
   replyActions: {
     copy: 'Sao chép',
     like: 'Thích',
@@ -162,6 +171,12 @@ export default {
     thinking: 'Thinking',
     whereShallWeStart: 'Where shall we start?',
     toolCompleted: 'Tool completed',
+    fileCompleted: 'Đã hoàn tất tệp',
+    fileCopied: 'Đã sao chép nội dung tệp',
+    documentFile: 'Tệp tài liệu',
+    copyFile: 'Sao chép',
+    openFile: '打开文件',
+    fileNextStepGuide: '文件已准备好。你还可以说“发布到当前博客”或“同步到 CSDN”。',
     emptyResponse: '(Empty response)',
     plans: 'Plans',
     syncingPlans: 'Syncing plans…',

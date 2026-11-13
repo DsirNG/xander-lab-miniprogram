@@ -1,4 +1,13 @@
 export default {
+  messageEdit: {
+    save: '保存',
+    edit: "编辑",
+    branchHint: "发送后创建分支会话，原会话保留",
+    cancel: "取消编辑",
+    rename: "重命名",
+    titleHint: "请输入1–100字的会话名称",
+    wait: "请等待当前回复结束",
+  },
   replyActions: {
     copy: '复制',
     like: '点赞',
@@ -161,6 +170,12 @@ export default {
     thinking: '思考过程',
     whereShallWeStart: '我们先从哪里开始呢？',
     toolCompleted: '工具执行完成',
+    fileCompleted: '文件已完成',
+    fileCopied: '文件内容已复制',
+    documentFile: '文档文件',
+    copyFile: '复制内容',
+    openFile: '打开文件',
+    fileNextStepGuide: '文件已准备好。你还可以说“发布到当前博客”或“同步到 CSDN”。',
     emptyResponse: '（空回复）',
     plans: '计划',
     syncingPlans: '正在同步计划...',

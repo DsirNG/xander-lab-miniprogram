@@ -1,0 +1,6 @@
+const {createRequire}=require('node:module'),{execFileSync}=require('node:child_process')
+const r=createRequire(require.resolve('@tarojs/cli/package.json')), {ESLint}=r('eslint')
+const tracked=execFileSync('git',['diff','--name-only'],{encoding:'utf8'}).trim().split(/\r?\n/)
+const added=execFileSync('git',['ls-files','--others','--exclude-standard','src'],{encoding:'utf8'}).trim().split(/\r?\n/)
+const files=[...new Set([...tracked,...added])].filter(f=>/\.tsx?$/.test(f))
+;(async()=>{const eslint=new ESLint({useEslintrc:false,allowInlineConfig:false,overrideConfig:{extends:['eslint:recommended'],parser:r.resolve('@babel/eslint-parser'),parserOptions:{requireConfigFile:false,ecmaVersion:2022,sourceType:'module',babelOptions:{babelrc:false,configFile:false,plugins:[[r.resolve('@babel/plugin-syntax-typescript'),{isTSX:true}]]}},env:{es2022:true,node:true,browser:true},rules:{'no-unused-vars':'off','no-undef':'off','no-redeclare':'off','no-dupe-class-members':'off'}}});const results=await eslint.lintFiles(files);console.log(await(await eslint.loadFormatter('stylish')).format(results));const count=results.reduce((n,r)=>n+r.errorCount,0);console.log('Basic ESLint:',files.length,'files,',count,'errors');process.exitCode=count?1:0})().catch(e=>{console.error(e);process.exitCode=1})

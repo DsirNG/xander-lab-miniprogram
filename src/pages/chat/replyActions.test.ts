@@ -25,7 +25,10 @@ beforeEach(() => {
   mocks.cache = {}
   vi.clearAllMocks()
   mocks.write.mockImplementation(options => options.success())
-  mocks.share.mockResolvedValue({})
+  mocks.share.mockImplementation(options => {
+    options.success()
+    return undefined
+  })
 })
 it('reactions are mutually exclusive, cancelable, persistent and keyed by message', () => {
   expect(toggleReaction('7:12', 'like')).toBe('like')
@@ -44,5 +47,18 @@ it('shares only the selected reply and cleans the file after native sharing', as
 it('cleans temporary files after the user cancels sharing', async () => {
   mocks.share.mockRejectedValue({ errMsg: 'cancel' })
   await expect(shareReply('answer')).rejects.toEqual({ errMsg: 'cancel' })
+  expect(mocks.unlink).toHaveBeenCalledOnce()
+})
+
+it('keeps the file until callback-only native sharing finishes', async () => {
+  let finish: () => void = () => undefined
+  mocks.share.mockImplementation(options => {
+    finish = options.success
+  })
+  const sharing = shareReply('answer')
+  await Promise.resolve()
+  expect(mocks.unlink).not.toHaveBeenCalled()
+  finish()
+  await sharing
   expect(mocks.unlink).toHaveBeenCalledOnce()
 })

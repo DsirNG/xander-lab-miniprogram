@@ -1,4 +1,13 @@
 export default {
+  messageEdit: {
+    save: '保存',
+    edit: "編集",
+    branchHint: "送信すると元の会話を残して分岐を作成します",
+    cancel: "編集を取消",
+    rename: "名前を変更",
+    titleHint: "1〜100文字の名前を入力してください",
+    wait: "返信の完了をお待ちください",
+  },
   replyActions: {
     copy: 'コピー',
     like: '高評価',
@@ -162,6 +171,12 @@ export default {
     thinking: 'Thinking',
     whereShallWeStart: 'Where shall we start?',
     toolCompleted: 'Tool completed',
+    fileCompleted: 'ファイルが完成しました',
+    fileCopied: 'ファイル内容をコピーしました',
+    documentFile: 'ドキュメントファイル',
+    copyFile: 'コピー',
+    openFile: '打开文件',
+    fileNextStepGuide: '文件已准备好。你还可以说“发布到当前博客”或“同步到 CSDN”。',
     emptyResponse: '(Empty response)',
     plans: 'Plans',
     syncingPlans: 'Syncing plans…',

@@ -38,7 +38,17 @@ export async function shareReply(content: string) {
         fail: reject,
       }),
     )
-    await Taro.shareFileMessage({ filePath, fileName: 'DinQor.txt' })
+    // Some Taro targets expose this newer API as a callback-only native function.
+    // Awaiting its undefined return used to unlink the file before WeChat read it.
+    await new Promise<void>((resolve, reject) => {
+      const pending = Taro.shareFileMessage({
+        filePath,
+        fileName: 'DinQor.txt',
+        success: () => resolve(),
+        fail: reject,
+      })
+      pending?.catch?.(reject)
+    })
   } finally {
     fs.unlink({ filePath, fail: () => undefined })
   }

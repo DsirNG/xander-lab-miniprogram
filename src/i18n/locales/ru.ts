@@ -1,4 +1,13 @@
 export default {
+  messageEdit: {
+    save: 'Сохранить',
+    edit: "Изменить",
+    branchHint: "Отправка создаст ветку, исходный чат сохранится",
+    cancel: "Отменить правку",
+    rename: "Переименовать",
+    titleHint: "Название от 1 до 100 символов",
+    wait: "Дождитесь завершения ответа",
+  },
   replyActions: {
     copy: 'Копировать',
     like: 'Нравится',
@@ -162,6 +171,12 @@ export default {
     thinking: 'Thinking',
     whereShallWeStart: 'Where shall we start?',
     toolCompleted: 'Tool completed',
+    fileCompleted: 'Файл готов',
+    fileCopied: 'Содержимое файла скопировано',
+    documentFile: 'Документ',
+    copyFile: 'Копировать',
+    openFile: '打开文件',
+    fileNextStepGuide: '文件已准备好。你还可以说“发布到当前博客”或“同步到 CSDN”。',
     emptyResponse: '(Empty response)',
     plans: 'Plans',
     syncingPlans: 'Syncing plans…',

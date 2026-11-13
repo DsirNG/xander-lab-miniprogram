@@ -102,6 +102,50 @@
   padding: var(--chat-space-4) var(--chat-page-x) var(--chat-space-6);
 }
 
+.chat-edit-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  padding: 8px var(--chat-page-x);
+  color: var(--color-ink-muted);
+  font-size: 12px;
+}
+
+.chat-rename-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2100;
+}
+.chat-rename-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--color-overlay);
+}
+.chat-rename-dialog {
+  position: absolute;
+  top: 22%;
+  left: 20px;
+  right: 20px;
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  input {
+    padding: 12px;
+    border-radius: 10px;
+    background: var(--color-surface-hover);
+  }
+  > view {
+    text-align: right;
+    color: var(--color-ink);
+    padding: 8px;
+  }
+}
+
 .chat-turn-list {
   display: flex;
   min-width: 0;
@@ -1430,3 +1474,23 @@
 .reply-action.is-disabled {
   opacity: 0.45;
 }
+.msg-file-artifact {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+}
+.msg-file-artifact-status { display: flex; align-items: center; gap: 6px; color: var(--text-secondary, #6b7280); font-size: 12px; }
+.msg-file-artifact-check { color: #16a34a; font-size: 16px; }
+.msg-file-artifact-card { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px; border: 1px solid var(--border-subtle, #eef0f3); border-radius: 10px; }
+.msg-file-artifact-icon { display: grid; place-items: center; width: 38px; height: 42px; border-radius: 8px; color: #2563eb; background: #eff6ff; font-size: 18px; font-weight: 800; }
+.msg-file-artifact-icon-docx { color: #2563eb; background: #eaf2ff; }
+.msg-file-artifact-icon-pdf { color: #dc2626; background: #fff0f0; }
+.msg-file-artifact-meta { min-width: 0; flex: 1; }
+.msg-file-artifact-name, .msg-file-artifact-type, .msg-file-artifact-summary { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-file-artifact-name { color: var(--text-primary, #111827); font-size: 14px; font-weight: 600; }
+.msg-file-artifact-type, .msg-file-artifact-summary { margin-top: 3px; color: var(--text-secondary, #6b7280); font-size: 11px; }
+.msg-file-artifact-action { padding: 6px 9px; border: 1px solid var(--border, #e5e7eb); border-radius: 8px; color: var(--text-secondary, #4b5563); font-size: 11px; }
+.msg-file-artifact-summary { margin-top: 8px; white-space: normal; line-height: 1.5; }
+.msg-file-artifact-guide { display: block; margin-top: 10px; color: var(--text-secondary, #6b7280); font-size: 12px; line-height: 1.5; }

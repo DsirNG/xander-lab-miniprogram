@@ -82,5 +82,6 @@ export function formatInstant(value?: string | null): string {
 
 export function formatDateTime(value?: string | null): string {
   if (!value) return '-'
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)) return formatInstant(value)
   return value.replace('T', ' ').slice(0, 16)
 }

@@ -111,6 +111,60 @@ function parseImageToolResult(message: AgentMessage): GeneratedImageResult | nul
   return parseImageToolResultPayload(message, API_ORIGIN)
 }
 
+function parseArtifact(message: AgentMessage): { name?: string; summary?: string; format?: string; files?: Array<{ path: string; content: string; contentType?: string; url?: string; size?: number }> } | null {
+  if (message.kind !== 'artifact') return null
+  try {
+    const parsed = JSON.parse(message.content || '{}') as { artifact?: unknown }
+    const value = (parsed.artifact && typeof parsed.artifact === 'object' ? parsed.artifact : parsed) as Record<string, unknown>
+    if (!Array.isArray(value.files) || value.files.length === 0) return null
+    const files = value.files.filter(item => item && typeof item === 'object').map(item => {
+      const row = item as Record<string, unknown>
+      return { path: String(row.path || 'file'), content: String(row.content || ''), contentType: typeof row.contentType === 'string' ? row.contentType : undefined, url: typeof row.url === 'string' ? row.url : undefined, size: typeof row.size === 'number' ? row.size : undefined }
+    }).filter(item => item.content || item.url)
+    return files.length ? { name: typeof value.name === 'string' ? value.name : undefined, summary: typeof value.summary === 'string' ? value.summary : undefined, format: typeof value.format === 'string' ? value.format : undefined, files } : null
+  } catch {
+    return null
+  }
+}
+
+function FileArtifactCard({ artifact }: { artifact: NonNullable<ReturnType<typeof parseArtifact>> }) {
+  useLocale()
+  const file = artifact.files?.[0]
+  if (!file) return null
+  const extension = (artifact.format || file.path.split('.').pop() || 'file').toLowerCase()
+  const openFile = async () => {
+    const ext = (artifact.format || file.path.split('.').pop() || '').toLowerCase()
+    if (file.url) {
+      try {
+        const downloaded = await Taro.downloadFile({ url: file.url })
+        if (downloaded.tempFilePath) { await Taro.openDocument({ filePath: downloaded.tempFilePath, showMenu: true }); return }
+      } catch { /* fall through to the text fallback */ }
+    }
+    if (ext !== 'docx') { Taro.setClipboardData({ data: file.content }); showToast(t('ui.fileCopied')); return }
+    try {
+      const fs = Taro.getFileSystemManager()
+      const filePath = `${Taro.env.TEMP_PATH || `${Taro.env.USER_DATA_PATH}/`}${file.path.split('/').pop() || 'article.docx'}`
+      // Keep the delivery usable on every Mini Program target; unsupported runtimes fall back to copy.
+      fs.writeFile({ filePath, data: file.content, encoding: 'utf8', success: () => Taro.openDocument({ filePath, showMenu: true }), fail: () => { Taro.setClipboardData({ data: file.content }); showToast(t('ui.fileCopied')) } })
+    } catch { Taro.setClipboardData({ data: file.content }); showToast(t('ui.fileCopied')) }
+  }
+  return (
+    <View className="msg-file-artifact">
+      <View className="msg-file-artifact-status"><Text className="msg-file-artifact-check">✓</Text><Text>{t('ui.fileCompleted')}</Text></View>
+      <View className="msg-file-artifact-card">
+        <View className={`msg-file-artifact-icon msg-file-artifact-icon-${extension}`}><Text>{extension === 'docx' ? 'W' : extension === 'pdf' ? 'P' : '▤'}</Text></View>
+        <View className="msg-file-artifact-meta">
+          <Text className="msg-file-artifact-name">{file.path.split('/').pop() || file.path}</Text>
+          <Text className="msg-file-artifact-type">{file.contentType || t('ui.documentFile')}</Text>
+        </View>
+        <View className="msg-file-artifact-action" role="button" ariaRole="button" onClick={openFile}><Text>{extension === 'docx' || extension === 'pdf' ? t('ui.openFile') : t('ui.copyFile')}</Text></View>
+      </View>
+      {artifact.summary ? <Text className="msg-file-artifact-summary">{artifact.summary}</Text> : null}
+      <Text className="msg-file-artifact-guide">{t('ui.fileNextStepGuide')}</Text>
+    </View>
+  )
+}
+
 function groupMessagesIntoTurns(messages: AgentMessage[]): MessageTurn[] {
   const turns = messages.reduce<MessageTurn[]>((accumulated, message) => {
     // 集合统一在最后填充；这里先占位，避免逐条消息新建临时 Set。
@@ -182,11 +236,13 @@ export function ChatContent({
   )
   const [conversations, setConversations] = useState<AgentConversation[]>([])
   const [active, setActive] = useState<ConversationSnapshot | null>(null)
+  const [editing, setEditing] = useState<{ message: AgentMessage; requestId: string } | null>(null)
+  const sendingRef = useRef(false)
   const [composerDraft, setComposerDraft] = useState({ value: '', revision: 0 })
-  const replaceComposerDraft = (value: string) => {
+  const replaceComposerDraft = useCallback((value: string) => {
     inputRef.current = value
     setComposerDraft(previous => ({ value, revision: previous.revision + 1 }))
-  }
+  }, [])
   const inputRef = useRef('')
   const [attachments, setAttachments] = useState<ComposerAttachmentItem[]>([])
   const [uploadingAttachments, setUploadingAttachments] = useState(false)
@@ -726,6 +782,10 @@ export function ChatContent({
   )
 
   const openConversation = async (id: number) => {
+    if (sendingRef.current) return
+    setEditing(null)
+    replaceComposerDraft('')
+    setAttachments([])
     const session = getSessionVersion()
     const requestId = ++resumeRequestRef.current
     setLoadingConversation(true)
@@ -759,6 +819,8 @@ export function ChatContent({
   }
 
   const startNewChat = () => {
+    if (sendingRef.current) return
+    setEditing(null)
     resumeRequestRef.current += 1
     setLoadingConversation(false)
     closeStream()
@@ -863,6 +925,7 @@ export function ChatContent({
   }
 
   const handleSend = async (forcedContent?: string) => {
+    if (sendingRef.current) return
     chatScroll.followLatest()
     const selectedAttachments: AgentAttachment[] = attachments
       .filter(item => item.status !== 'uploading' && item.status !== 'error')
@@ -873,6 +936,7 @@ export function ChatContent({
       return
     const content = rawContent || t('chat.analyzeAttachments')
     if (!ensureLogin()) return
+    sendingRef.current = true
     const session = getSessionVersion()
     resumeRequestRef.current += 1
 
@@ -892,7 +956,38 @@ export function ChatContent({
 
     let targetId: number
     try {
-      if (!active || active.conversation.id === 0) {
+      if (editing) {
+        let forkCancelled = false
+        cancelStreamRef.current = async () => {
+          forkCancelled = true
+        }
+        setCreating(true)
+        const snapshot = await agentApi.forkConversation(
+          editing.message.conversationId,
+          editing.message.id,
+          editing.requestId,
+          content,
+        )
+        if (session !== getSessionVersion()) return
+        targetId = snapshot.conversation.id
+        activeIdRef.current = targetId
+        writePrivateCache(ACTIVE_KEY, targetId, session)
+        setActive({
+          ...snapshot,
+          messages: [...snapshot.messages, { ...tempUser, conversationId: targetId }],
+        })
+        setEditing(null)
+        setCreating(false)
+        void loadConversations()
+        if (forkCancelled) {
+          setActive(snapshot)
+          replaceComposerDraft(content)
+          setAttachments(selectedAttachments)
+          setRunning(false)
+          cancelStreamRef.current = null
+          return
+        }
+      } else if (!active || active.conversation.id === 0) {
         let createCancelled = false
         cancelStreamRef.current = async () => {
           createCancelled = true
@@ -933,12 +1028,50 @@ export function ChatContent({
       }
       startMessageStream(targetId, content, selectedAttachments)
     } catch (e) {
+      if (session === getSessionVersion()) {
+        replaceComposerDraft(content)
+        setAttachments(selectedAttachments)
+      }
       cancelStreamRef.current = null
       setCreating(false)
       setRunning(false)
       showToast(e instanceof Error ? e.message : t('ui.messageCouldNotBeSentTryAgain'))
+    } finally {
+      sendingRef.current = false
     }
   }
+
+  const onUserMessageMenu = useCallback(
+    async (message: AgentMessage) => {
+      const session = getSessionVersion()
+      try {
+        const result = await showThemedActionSheet({
+          itemList: [t('replyActions.copy'), t('messageEdit.edit')],
+        })
+        if (session !== getSessionVersion()) return
+        if (result.tapIndex === 0) {
+          await Taro.setClipboardData({ data: message.content })
+        } else if (
+          !running &&
+          !creating &&
+          message.id > 0 &&
+          activeIdRef.current === message.conversationId
+        ) {
+          setEditing({
+            message,
+            requestId: `fork_${Date.now()}_${Math.random().toString(36).slice(2)}`,
+          })
+          replaceComposerDraft(message.content)
+          setAttachments(message.attachments || [])
+        } else {
+          showToast(t('messageEdit.wait'))
+        }
+      } catch (error) {
+        if (error instanceof Error) showToast(error.message)
+      }
+    },
+    [running, creating, replaceComposerDraft],
+  )
 
   const handleCancel = async () => {
     if (!active && !creating && !running) return
@@ -1009,7 +1142,11 @@ export function ChatContent({
           onTouchCancel={chatScroll.onTouchEnd}
           lowerThreshold={48}
         >
-          <View id="chat-message-content" className="chat-messages-inner">
+          <View
+            id="chat-message-content"
+            className="chat-messages-inner"
+            style={chatScroll.contentStyle}
+          >
             <View className="chat-turn-list">
               {messageTurns.map(turn => (
                 <View id={turn.id} className={`chat-turn ${turn.role}`} key={turn.key}>
@@ -1021,6 +1158,7 @@ export function ChatContent({
                       open={Boolean(thoughtOpen[message.id])}
                       onToggleThought={toggleThought}
                       onLayout={chatScroll.scrollToBottom}
+                      onUserMenu={onUserMessageMenu}
                     />
                   ))}
                 </View>
@@ -1103,6 +1241,23 @@ export function ChatContent({
           </View>
         </ScrollView>
       )}
+      {editing ? (
+        <View className="chat-edit-banner">
+          <Text>{t('messageEdit.branchHint')}</Text>
+          <View
+            ariaRole="button"
+            ariaLabel={t('messageEdit.cancel')}
+            onClick={() => {
+              if (sendingRef.current) return
+              setEditing(null)
+              replaceComposerDraft('')
+              setAttachments([])
+            }}
+          >
+            <Icon name="close" />
+          </View>
+        </View>
+      ) : null}
       <ChatComposer
         value={composerDraft.value}
         draftRevision={composerDraft.revision}
@@ -1161,6 +1316,16 @@ export function ChatContent({
             ),
         )
       }
+      onRenamed={updated => {
+        setConversations(previous =>
+          previous.map(item => (item.id === updated.id ? updated : item)),
+        )
+        setActive(previous =>
+          previous?.conversation.id === updated.id
+            ? { ...previous, conversation: { ...previous.conversation, title: updated.title } }
+            : previous,
+        )
+      }}
       loadingUser={!user && !userLoaded && Boolean(tokenStorage.getAccessToken())}
       activeId={activeIdRef.current}
       onSelect={openConversation}
@@ -1208,6 +1373,7 @@ const MessagePart = memo(function MessagePart({
   open,
   onToggleThought,
   onLayout,
+  onUserMenu,
 }: {
   message: AgentMessage
   imageResultUrls: Set<string>
@@ -1215,13 +1381,14 @@ const MessagePart = memo(function MessagePart({
   /** 收 id 而不是闭包：父层因此能用同一个 useCallback 实例，memo 才挡得住。 */
   onToggleThought: (messageId: number) => void
   onLayout: () => void
+  onUserMenu: (message: AgentMessage) => void
 }) {
   useLocale()
   const toggle = useCallback(() => onToggleThought(message.id), [onToggleThought, message.id])
 
   if (message.role === 'user' && message.kind === 'message') {
     return (
-      <View className="msg-bubble user">
+      <View className="msg-bubble user" onLongPress={() => onUserMenu(message)}>
         {message.attachments?.length ? (
           <View className="msg-user-attachments">
             {message.attachments.map(attachment =>
@@ -1271,6 +1438,8 @@ const MessagePart = memo(function MessagePart({
       </View>
     )
   }
+  const artifact = parseArtifact(message)
+  if (artifact) return <FileArtifactCard artifact={artifact} />
   if (message.kind === 'tool_result') {
     const result = parseImageToolResult(message)
     if (result) return <GeneratedImage result={result} onLayout={onLayout} />
