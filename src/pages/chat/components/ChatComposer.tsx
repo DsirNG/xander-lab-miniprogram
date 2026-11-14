@@ -24,6 +24,7 @@ interface ChatComposerProps {
   sendLabel: string
   stopLabel: string
   running: boolean
+  disabled?: boolean
   creating: boolean
   attachments: ComposerAttachmentItem[]
   uploading: boolean
@@ -44,6 +45,7 @@ export function ChatComposer({
   sendLabel,
   stopLabel,
   running,
+  disabled = false,
   creating,
   attachments,
   uploading,
@@ -76,10 +78,11 @@ export function ChatComposer({
   )
   const canSend = Boolean(text.trim() || hasValidAttachments) && !uploading && !hasUploading
   const isLoading = creating || uploading || hasUploading
-  const busy = running || isLoading
+  const busy = running || isLoading || disabled
   const state = running ? 'streaming' : isLoading ? 'loading' : canSend ? 'ready' : 'idle'
 
   const handleAction = () => {
+    if (disabled) return
     if (running) {
       onStop()
       return
@@ -158,7 +161,7 @@ export function ChatComposer({
             role="button"
             ariaRole="button"
             ariaLabel={placeholder}
-            onClick={onAddAttachment}
+            onClick={() => { if (!disabled) onAddAttachment() }}
           >
             <Icon name="plus" />
           </View>

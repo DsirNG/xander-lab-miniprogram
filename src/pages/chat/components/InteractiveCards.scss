@@ -1,0 +1,130 @@
+.interactive-card {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 16px;
+  margin: 8px 0;
+  border: 1px solid var(--color-divider, rgba(20, 20, 24, 0.12));
+  border-radius: 16px;
+  background: var(--color-surface, #ffffff);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.6;
+  .ui-button {
+    max-width: 100%;
+    height: auto;
+    min-height: 36px;
+    white-space: normal;
+  }
+  > .ui-button {
+    margin-top: 8px;
+  }
+}
+.interactive-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-divider, rgba(20, 20, 24, 0.12));
+}
+.interactive-card-title {
+  display: block;
+  font-weight: 600;
+}
+.interactive-card-row {
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--color-divider, rgba(20, 20, 24, 0.12));
+}
+.interactive-card-description {
+  display: block;
+  white-space: pre-wrap;
+  margin-top: 6px;
+}
+.interactive-card-meta {
+  display: block;
+  color: var(--color-ink-muted);
+  font-size: 12px;
+  margin-top: 4px;
+}
+.interactive-card-error {
+  display: block;
+  color: var(--color-danger);
+  margin-top: 8px;
+}
+.interactive-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.interactive-card-input {
+  box-sizing: border-box;
+  padding: 12px;
+  width: 100%;
+  min-height: 120px;
+  background: var(--color-surface-muted);
+  color: var(--color-ink);
+  border-radius: 12px;
+  margin-top: 12px;
+}
+.interactive-card-preview {
+  max-height: 60vh;
+  overflow-y: auto;
+  margin-top: 12px;
+}
+
+/* These cards also render outside the chat shell (files and approvals). */
+.interactive-card-row:first-child {
+  margin-top: 0;
+}
+.interactive-card-actions:empty {
+  display: none;
+}
+.interactive-card .ui-button {
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  margin: 0;
+  max-width: 100%;
+  word-break: break-word;
+}
+.interactive-card-title,
+.interactive-card-description {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.interactive-plan-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 10px;
+}
+.interactive-plan-marker {
+  flex-shrink: 0;
+  width: 18px;
+  color: var(--color-ink-muted);
+}
+.interactive-plan-content {
+  flex: 1;
+  min-width: 0;
+}
+.interactive-plan-title {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.interactive-plan-step.is-done .interactive-plan-marker {
+  color: var(--color-success);
+}
+.interactive-plan-step.is-in_progress .interactive-plan-marker {
+  color: var(--color-warning);
+}
+.interactive-plan-step.is-done .interactive-plan-title,
+.interactive-plan-step.is-dropped .interactive-plan-title {
+  color: var(--color-ink-muted);
+  text-decoration: line-through;
+}

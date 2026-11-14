@@ -29,12 +29,14 @@ export function parseImageToolResult(
       tool?: unknown
       url?: unknown
       title?: unknown
+      result?: { url?: unknown; title?: unknown }
     }
     const tool = typeof payload.tool === 'string' ? payload.tool : message.toolName
-    if (!isImageTool(tool) || typeof payload.url !== 'string' || !payload.url) return null
+    const result = payload.result || payload
+    if (!isImageTool(tool) || typeof result.url !== 'string' || !result.url) return null
     return {
-      url: absoluteMediaUrl(payload.url, apiOrigin),
-      ...(typeof payload.title === 'string' ? { title: payload.title } : {}),
+      url: absoluteMediaUrl(result.url, apiOrigin),
+      ...(typeof result.title === 'string' ? { title: result.title } : {}),
     }
   } catch {
     return null
@@ -42,8 +44,7 @@ export function parseImageToolResult(
 }
 
 export type ImageMessagePart =
-  | { type: 'text'; content: string }
-  | { type: 'image'; url: string; title: string }
+  { type: 'text'; content: string } | { type: 'image'; url: string; title: string }
 
 /** Pull image answers out of RichText so signed URLs stay intact and can be previewed. */
 export function splitImageAnswer(content: string): ImageMessagePart[] {
@@ -63,4 +64,12 @@ export function splitImageAnswer(content: string): ImageMessagePart[] {
 export function sameImageResource(first: string, second: string) {
   const resource = (url: string) => url.split(/[?#]/, 1)[0]
   return resource(first) === resource(second)
+}
+
+/** Deduplicate only image nodes; the explanatory text on either side must remain visible. */
+export function visibleImageAnswerParts(content: string, renderedUrls: Iterable<string>) {
+  const urls = [...renderedUrls]
+  return splitImageAnswer(content).filter(
+    part => part.type === 'text' || !urls.some(url => sameImageResource(url, part.url)),
+  )
 }

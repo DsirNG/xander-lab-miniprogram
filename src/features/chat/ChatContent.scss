@@ -437,13 +437,16 @@
 
 .chat-typing {
   display: flex;
-  width: 44px;
-  height: 44px;
+  width: auto;
+  min-height: 28px;
+  align-self: flex-start;
+  color: var(--chat-ink-muted);
+  font-size: 12px;
   align-items: center;
   justify-content: center;
   gap: 5px;
   border-radius: var(--chat-radius-md);
-  background: var(--chat-surface-strong);
+  background: transparent;
   animation: fluid-turn-enter var(--motion-fast) var(--ease-emphasized) both;
 }
 

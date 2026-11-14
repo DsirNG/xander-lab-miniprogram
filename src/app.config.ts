@@ -6,6 +6,7 @@ const mainPages = [
 
 const secondaryRoots = [
   'pages/scan-login',
+  'pages/scan-payment',
   'pages/blog-detail',
   'pages/plans',
   'pages/plan-detail',

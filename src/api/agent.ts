@@ -25,6 +25,7 @@ export type AgentConversation = {
   lastReadAt?: string | null
   lastCompletedAt?: string | null
   shareToken?: string | null
+  planJson?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -33,7 +34,8 @@ export type AgentMessage = {
   id: number
   conversationId: number
   role: 'user' | 'assistant' | 'tool'
-  kind: 'message' | 'thought' | 'answer' | 'tool_call' | 'tool_result' | 'artifact' | 'quiz'
+  kind: 'message' | 'thought' | 'answer' | 'tool_call' | 'tool_result' | 'artifact' | 'quiz' | 'plan'
+  runVersion?: number | null
   toolName?: string | null
   content: string
   attachments?: AgentAttachment[]
@@ -43,11 +45,17 @@ export type AgentMessage = {
 export type ConversationSnapshot = {
   conversation: AgentConversation
   messages: AgentMessage[]
+  workspaceResults?: Array<{ id: number; runVersion: number; dataContent: string; eventType?: string; createdAt?: string }>
 }
+
+export type AgentApproval = { id: number; conversationId: number; runVersion: number; toolName: string; status: string; summary?: { reason?: string; args?: unknown }; result?: unknown; errorMessage?: string }
 
 /** 新消息直接读取 SSE；恢复已有轮次时用 WebSocket 重放持久化事件。 */
 
 export const agentApi = {
+  listApprovals: (id: number) => request<AgentApproval[]>(`/api/agent/conversations/${id}/approvals`),
+  decideApproval: (id: number, approvalId: number, approved: boolean, location?: { latitude: number; longitude: number }) =>
+    request<AgentApproval>(`/api/agent/conversations/${id}/approvals/${approvalId}/decision`, { method: 'POST', data: { approved, location } }),
   renameConversation: (id: number, title: string) =>
     request<AgentConversation>(`/api/agent/conversations/${id}/title`, {
       method: 'POST',

@@ -38,11 +38,30 @@ import {
   absoluteMediaUrl,
   splitImageAnswer,
   sameImageResource,
+  visibleImageAnswerParts,
   IMAGE_TOOL,
   isImageTool,
   parseImageToolResult as parseImageToolResultPayload,
   type ImageToolResult,
 } from '@/pages/chat/imageMessage'
+import {
+  ApprovalCards,
+  PlanStepsCard,
+  QuizCard,
+  ResultCard,
+  normalizeQuiz,
+  type QuizSubmission,
+} from '@/pages/chat/components/InteractiveCards'
+import {
+  objectPayload,
+  restoreResultMessages,
+  isReplayedCard,
+  upsertResultMessages,
+} from '@/pages/chat/resultCardModel'
+import { ArtifactFiles, parseArtifact } from '@/pages/chat/components/ArtifactFiles'
+import { parseQuizSubmission } from '@/pages/chat/quizSubmission'
+import { createAnswerAccumulator } from '@/pages/chat/answerAccumulator'
+import { reconcilePlanTimeline } from '@/pages/chat/planTimeline'
 import './ChatContent.scss'
 
 const ACTIVE_KEY = privateCacheKeys.activeChat
@@ -87,6 +106,7 @@ type MessageTurn = {
 }
 
 const EMPTY_MESSAGES: AgentMessage[] = []
+const EMPTY_IMAGE_URLS = new Set<string>()
 
 type StreamToolState = {
   name: string
@@ -109,60 +129,6 @@ type ToolEventData = {
 
 function parseImageToolResult(message: AgentMessage): GeneratedImageResult | null {
   return parseImageToolResultPayload(message, API_ORIGIN)
-}
-
-function parseArtifact(message: AgentMessage): { name?: string; summary?: string; format?: string; files?: Array<{ path: string; content: string; contentType?: string; url?: string; size?: number }> } | null {
-  if (message.kind !== 'artifact') return null
-  try {
-    const parsed = JSON.parse(message.content || '{}') as { artifact?: unknown }
-    const value = (parsed.artifact && typeof parsed.artifact === 'object' ? parsed.artifact : parsed) as Record<string, unknown>
-    if (!Array.isArray(value.files) || value.files.length === 0) return null
-    const files = value.files.filter(item => item && typeof item === 'object').map(item => {
-      const row = item as Record<string, unknown>
-      return { path: String(row.path || 'file'), content: String(row.content || ''), contentType: typeof row.contentType === 'string' ? row.contentType : undefined, url: typeof row.url === 'string' ? row.url : undefined, size: typeof row.size === 'number' ? row.size : undefined }
-    }).filter(item => item.content || item.url)
-    return files.length ? { name: typeof value.name === 'string' ? value.name : undefined, summary: typeof value.summary === 'string' ? value.summary : undefined, format: typeof value.format === 'string' ? value.format : undefined, files } : null
-  } catch {
-    return null
-  }
-}
-
-function FileArtifactCard({ artifact }: { artifact: NonNullable<ReturnType<typeof parseArtifact>> }) {
-  useLocale()
-  const file = artifact.files?.[0]
-  if (!file) return null
-  const extension = (artifact.format || file.path.split('.').pop() || 'file').toLowerCase()
-  const openFile = async () => {
-    const ext = (artifact.format || file.path.split('.').pop() || '').toLowerCase()
-    if (file.url) {
-      try {
-        const downloaded = await Taro.downloadFile({ url: file.url })
-        if (downloaded.tempFilePath) { await Taro.openDocument({ filePath: downloaded.tempFilePath, showMenu: true }); return }
-      } catch { /* fall through to the text fallback */ }
-    }
-    if (ext !== 'docx') { Taro.setClipboardData({ data: file.content }); showToast(t('ui.fileCopied')); return }
-    try {
-      const fs = Taro.getFileSystemManager()
-      const filePath = `${Taro.env.TEMP_PATH || `${Taro.env.USER_DATA_PATH}/`}${file.path.split('/').pop() || 'article.docx'}`
-      // Keep the delivery usable on every Mini Program target; unsupported runtimes fall back to copy.
-      fs.writeFile({ filePath, data: file.content, encoding: 'utf8', success: () => Taro.openDocument({ filePath, showMenu: true }), fail: () => { Taro.setClipboardData({ data: file.content }); showToast(t('ui.fileCopied')) } })
-    } catch { Taro.setClipboardData({ data: file.content }); showToast(t('ui.fileCopied')) }
-  }
-  return (
-    <View className="msg-file-artifact">
-      <View className="msg-file-artifact-status"><Text className="msg-file-artifact-check">✓</Text><Text>{t('ui.fileCompleted')}</Text></View>
-      <View className="msg-file-artifact-card">
-        <View className={`msg-file-artifact-icon msg-file-artifact-icon-${extension}`}><Text>{extension === 'docx' ? 'W' : extension === 'pdf' ? 'P' : '▤'}</Text></View>
-        <View className="msg-file-artifact-meta">
-          <Text className="msg-file-artifact-name">{file.path.split('/').pop() || file.path}</Text>
-          <Text className="msg-file-artifact-type">{file.contentType || t('ui.documentFile')}</Text>
-        </View>
-        <View className="msg-file-artifact-action" role="button" ariaRole="button" onClick={openFile}><Text>{extension === 'docx' || extension === 'pdf' ? t('ui.openFile') : t('ui.copyFile')}</Text></View>
-      </View>
-      {artifact.summary ? <Text className="msg-file-artifact-summary">{artifact.summary}</Text> : null}
-      <Text className="msg-file-artifact-guide">{t('ui.fileNextStepGuide')}</Text>
-    </View>
-  )
 }
 
 function groupMessagesIntoTurns(messages: AgentMessage[]): MessageTurn[] {
@@ -359,18 +325,20 @@ export function ChatContent({
   const streamRunRef = useRef<number | null>(null)
   const cancelStreamRef = useRef<(() => Promise<void>) | null>(null)
   const resumeRequestRef = useRef(0)
+  const [syncingSnapshot, setSyncingSnapshot] = useState(false)
   const [streamAnswer, setStreamAnswer] = useState('')
   const [streamThought, setStreamThought] = useState('')
   const [streamTool, setStreamTool] = useState<StreamToolState | null>(null)
   const [streamImageResult, setStreamImageResult] = useState<GeneratedImageResult | null>(null)
+  const [streamCards, setStreamCards] = useState<AgentMessage[]>([])
+  const [streamPlan, setStreamPlan] = useState<unknown>(null)
   const handledRefreshVersionRef = useRef(refreshVersion)
 
   // 流式增量的合并缓冲：上游一个 token 一个事件，若每个事件都 setState，
   // 一次回答会触发上百次全量重渲染（历史消息 + Markdown 重解析 + 滚动）。
   // 这里先在 ref 里累积，由下面的定时器按固定间隔统一提交，
   // 把渲染次数从"token 数"压到"时间窗数"，文本本身不丢不乱序。
-  const answerBufferRef = useRef('')
-  const answerStartedRef = useRef(false)
+  const answerStateRef = useRef(createAnswerAccumulator())
   const answerFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const flushAnswerBuffer = useCallback(() => {
@@ -378,25 +346,73 @@ export function ChatContent({
       clearTimeout(answerFlushTimerRef.current)
       answerFlushTimerRef.current = null
     }
-    const buffered = answerBufferRef.current
-    if (!buffered) return
-    answerBufferRef.current = ''
-    setStreamAnswer(prev => prev + buffered)
+    setStreamAnswer(answerStateRef.current.value)
   }, [])
 
   const scheduleAnswerFlush = useCallback(() => {
     if (answerFlushTimerRef.current) return
     answerFlushTimerRef.current = setTimeout(() => {
       answerFlushTimerRef.current = null
-      const buffered = answerBufferRef.current
-      if (!buffered) return
-      answerBufferRef.current = ''
-      setStreamAnswer(prev => prev + buffered)
+      setStreamAnswer(answerStateRef.current.value)
     }, STREAM_FLUSH_INTERVAL)
   }, [])
 
-  const messages = active?.messages ?? EMPTY_MESSAGES
-  const messageTurns = useMemo(() => groupMessagesIntoTurns(messages), [messages])
+  const messages = useMemo(
+    () =>
+      restoreResultMessages(
+        active?.messages ?? EMPTY_MESSAGES,
+        active?.workspaceResults,
+        active?.conversation.id ?? 0,
+      ),
+    [active?.messages, active?.workspaceResults, active?.conversation.id],
+  )
+  const answeredQuizIds = useMemo(
+    () =>
+      new Map(
+        messages
+          .filter(message => message.role === 'user')
+          .map(message => parseQuizSubmission(message.content))
+          .filter((value): value is QuizSubmission => value !== null)
+          .map(value => [value.quiz_id, value] as const),
+      ),
+    [messages],
+  )
+  const cardsDisabled =
+    running ||
+    creating ||
+    syncingSnapshot ||
+    Boolean(editing) ||
+    active?.conversation.status === 'awaiting_approval'
+  const timelineMessages = useMemo(
+    () =>
+      reconcilePlanTimeline(
+        upsertResultMessages(
+          messages,
+          streamCards.filter(message => !isReplayedCard(messages, message)),
+        ),
+        streamPlan
+          ? {
+              conversationId: active?.conversation.id ?? 0,
+              runVersion: active?.conversation.runVersion ?? 0,
+              value: streamPlan,
+            }
+          : undefined,
+      ),
+    [messages, streamCards, streamPlan, active?.conversation.id, active?.conversation.runVersion],
+  )
+  const messageTurns = useMemo(() => groupMessagesIntoTurns(timelineMessages), [timelineMessages])
+  const streamImageUrls = useMemo(() => {
+    const urls = streamCards.flatMap(message => {
+      const image = parseImageToolResult(message)
+      return image ? [image.url] : []
+    })
+    if (streamImageResult) urls.push(streamImageResult.url)
+    return urls
+  }, [streamCards, streamImageResult])
+  const streamAnswerParts = useMemo(
+    () => visibleImageAnswerParts(streamAnswer, streamImageUrls),
+    [streamAnswer, streamImageUrls],
+  )
   const lastMessageId = messages[messages.length - 1]?.id
 
   /**
@@ -418,17 +434,19 @@ export function ChatContent({
   }
 
   const clearStreamState = () => {
+    setSyncingSnapshot(false)
     // 先清缓冲与计时器：否则上一轮残留的增量会拼到下一轮回答的开头。
     if (answerFlushTimerRef.current) {
       clearTimeout(answerFlushTimerRef.current)
       answerFlushTimerRef.current = null
     }
-    answerBufferRef.current = ''
-    answerStartedRef.current = false
+    answerStateRef.current.reset()
     setStreamAnswer('')
     setStreamThought('')
     setStreamTool(null)
     setStreamImageResult(null)
+    setStreamCards([])
+    setStreamPlan(null)
   }
 
   const applyTerminalSnapshot = async (id: number, runVersion: number) => {
@@ -462,6 +480,7 @@ export function ChatContent({
       if (activeIdRef.current !== id || streamRunRef.current !== runVersion) return
       closeStream()
       setRunning(false)
+      setSyncingSnapshot(false)
       showToast(error instanceof Error ? error.message : t('ui.unableToSyncConversation'))
     }
   }
@@ -469,27 +488,37 @@ export function ChatContent({
   const handleStreamEvent = (id: number, runVersion: number, ev: AgentStreamEvent) => {
     if (activeIdRef.current !== id || streamRunRef.current !== runVersion) return
 
-    if (ev.event === 'answer_delta') {
-      // 累积到缓冲里，由定时器统一提交；不再每个 token 触发一次渲染。
-      const delta = String(ev.data ?? '')
-      if (!answerStartedRef.current) {
-        answerStartedRef.current = true
-        setStreamAnswer(delta)
-      } else {
-        answerBufferRef.current += delta
-        scheduleAnswerFlush()
-      }
+    if (ev.event === 'answer_preview' || ev.event === 'answer_delta') {
+      const wasEmpty = !answerStateRef.current.value
+      if (ev.event === 'answer_preview') {
+        const preview = objectPayload(ev.data)
+        answerStateRef.current.preview(preview.offset, preview.text)
+      } else answerStateRef.current.checkpoint(String(ev.data ?? ''))
+      if (wasEmpty) setStreamAnswer(answerStateRef.current.value)
+      else scheduleAnswerFlush()
     } else if (ev.event === 'answer') {
-      // 全量正文到达：丢弃缓冲（它必然包含在正文里），避免重复拼接。
-      if (answerFlushTimerRef.current) {
-        clearTimeout(answerFlushTimerRef.current)
-        answerFlushTimerRef.current = null
-      }
-      answerBufferRef.current = ''
-      answerStartedRef.current = true
-      setStreamAnswer(String(ev.data ?? ''))
+      answerStateRef.current.replace(String(ev.data ?? ''))
+      flushAnswerBuffer()
     } else if (ev.event === 'thought') {
       setStreamThought(String(ev.data ?? ''))
+    } else if (ev.event === 'quiz' || ev.event === 'artifact') {
+      const kind = ev.event
+      const payload = objectPayload(ev.data)
+      setStreamCards(previous =>
+        upsertResultMessages(previous, [
+          {
+            id: -(ev.id || Date.now()),
+            conversationId: id,
+            runVersion,
+            role: 'assistant',
+            kind,
+            content: JSON.stringify(payload),
+            createdAt: '',
+          },
+        ]),
+      )
+    } else if (ev.event === 'plan') {
+      setStreamPlan(ev.data)
     } else if (ev.event === 'tool_start') {
       const data = ev.data as ToolEventData | undefined
       const name = String(data?.tool ?? t('ui.internalTool'))
@@ -522,14 +551,41 @@ export function ChatContent({
     } else if (ev.event === 'tool_end' || ev.event === 'tool_result') {
       const data = ev.data as ToolEventData | undefined
       const result = data?.result
-      if (isImageTool(data?.tool) && result?.url) {
-        setStreamImageResult({
-          url: absoluteMediaUrl(result.url, API_ORIGIN),
-          title: result.title,
-        })
+      if (isImageTool(data?.tool) && result?.url) setStreamImageResult(null)
+      {
+        const payload = objectPayload(ev.data)
+        setStreamCards(previous =>
+          upsertResultMessages(previous, [
+            {
+              id: -(ev.id || Date.now()),
+              conversationId: id,
+              runVersion,
+              role: 'tool',
+              kind: 'tool_result',
+              toolName: data?.tool,
+              content: JSON.stringify(payload),
+              createdAt: '',
+            },
+          ]),
+        )
       }
       setStreamTool(null)
     } else if (ev.event === 'tool_error') {
+      const payload = objectPayload(ev.data)
+      setStreamCards(previous =>
+        upsertResultMessages(previous, [
+          {
+            id: -(ev.id || Date.now()),
+            conversationId: id,
+            runVersion,
+            role: 'tool',
+            kind: 'tool_result',
+            toolName: payload.tool,
+            content: JSON.stringify(payload),
+            createdAt: '',
+          },
+        ]),
+      )
       setStreamTool(null)
       setStreamImageResult(previous => (previous?.preview ? null : previous))
     } else if (
@@ -538,7 +594,17 @@ export function ChatContent({
       ev.event === 'approval_required'
     ) {
       // 终态到达前把缓冲里的正文补上，避免最后一小段文字只存在于缓冲里。
+      if (ev.event === 'approval_required')
+        setActive(previous =>
+          previous?.conversation.id === id
+            ? {
+                ...previous,
+                conversation: { ...previous.conversation, status: 'awaiting_approval' },
+              }
+            : previous,
+        )
       flushAnswerBuffer()
+      setSyncingSnapshot(true)
       setRunning(false)
       setStreamTool(null)
       void applyTerminalSnapshot(id, runVersion)
@@ -558,9 +624,14 @@ export function ChatContent({
     id: number,
     content: string,
     selectedAttachments: AgentAttachment[],
-  ) => {
+  ): Promise<boolean> => {
     closeStream()
     clearStreamState()
+    let resolveAccepted: (accepted: boolean) => void = () => undefined
+    const accepted = new Promise<boolean>(resolve => {
+      resolveAccepted = resolve
+    })
+    const previousVersion = active?.conversation.id === id ? active.conversation.runVersion || 0 : 0
     let version = 0
     let terminal = false
     let cancellationRequested = false
@@ -576,6 +647,7 @@ export function ChatContent({
     // Keep the originating HTTP stream alive until the turn ends. Switching tabs
     // detaches this view; it must not cut off the Worker's active execution request.
     const close = () => {
+      resolveAccepted(false)
       attached = false
       watchdog.stop()
     }
@@ -591,9 +663,23 @@ export function ChatContent({
       try {
         // The POST may already be committed. Reconcile once and subscribe; never resend it.
         const snapshot = await agentApi.getConversation(id)
+        const recoveredOwnTurn =
+          (snapshot.conversation.runVersion || 0) > previousVersion &&
+          snapshot.messages.some(message => message.role === 'user' && message.content === content)
+        resolveAccepted(recoveredOwnTurn)
         if (!isCurrent()) return
         setActive(snapshot)
         if (snapshot.conversation.status === 'running' && snapshot.conversation.runVersion) {
+          if (cancellationRequested && recoveredOwnTurn) {
+            cancellationRequested = false
+            try {
+              await agentApi.cancel(id)
+            } catch (failure) {
+              if (isCurrent())
+                showToast(failure instanceof Error ? failure.message : t('ui.unableToCancel'))
+            }
+            if (!isCurrent()) return
+          }
           setRunning(true)
           openStream(id, snapshot.conversation.runVersion)
         } else {
@@ -623,7 +709,18 @@ export function ChatContent({
         const next = Number((ev.data as { runVersion?: number } | undefined)?.runVersion)
         if (Number.isSafeInteger(next) && next > 0) {
           version = next
-          if (isCurrent()) streamRunRef.current = next
+          resolveAccepted(true)
+          if (isCurrent()) {
+            streamRunRef.current = next
+            setActive(previous =>
+              previous?.conversation.id === id
+                ? {
+                    ...previous,
+                    conversation: { ...previous.conversation, runVersion: next, status: 'running' },
+                  }
+                : previous,
+            )
+          }
           if (cancellationRequested) {
             cancellationRequested = false
             void agentApi.cancel(id).catch(error => {
@@ -644,12 +741,14 @@ export function ChatContent({
       () => {
         watchdog.stop()
         if (!terminal) return recover()
+        resolveAccepted(Boolean(version))
       },
       error => {
         watchdog.stop()
         return recover(error)
       },
     )
+    return accepted
   }
 
   /**
@@ -663,12 +762,13 @@ export function ChatContent({
       return Promise.resolve()
     }
     const requestId = ++resumeRequestRef.current
+    const session = getSessionVersion()
     if (activeIdRef.current == null) setLoadingConversation(true)
     console.log('[ChatContent] RESUME_START', { requestId, savedId })
     return agentApi
       .getConversation(savedId)
       .then(snapshot => {
-        if (requestId !== resumeRequestRef.current) {
+        if (session !== getSessionVersion() || requestId !== resumeRequestRef.current) {
           console.log('[ChatContent] RESUME_STALE', {
             requestId,
             latestRequestId: resumeRequestRef.current,
@@ -687,6 +787,9 @@ export function ChatContent({
         if (snapshot.conversation.status === 'running') {
           if (snapshot.conversation.runVersion)
             openStream(savedId, snapshot.conversation.runVersion)
+        } else {
+          closeStream()
+          clearStreamState()
         }
       })
       .catch(() => undefined)
@@ -777,7 +880,7 @@ export function ChatContent({
   const chatScroll = useChatScroll(
     active?.conversation.id,
     panelActive && !loadingConversation && Boolean(active),
-    `${lastMessageId}:${messages.length}:${running}:${streamAnswer.length}:${streamThought.length}:${Boolean(streamTool)}:${streamImageResult?.url}`,
+    `${lastMessageId}:${messages.length}:${running}:${streamAnswer.length}:${streamThought.length}:${Boolean(streamTool)}:${streamImageResult?.url}:${streamCards.length}:${JSON.stringify(streamPlan)}:${active?.conversation.status}`,
     keyboardHeight,
   )
 
@@ -829,10 +932,7 @@ export function ChatContent({
     setRunning(false)
     replaceComposerDraft('')
     setAttachments([])
-    setStreamAnswer('')
-    setStreamThought('')
-    setStreamTool(null)
-    setStreamImageResult(null)
+    clearStreamState()
     Taro.removeStorageSync(ACTIVE_KEY)
     closeDrawer()
   }
@@ -924,18 +1024,30 @@ export function ChatContent({
     }
   }
 
-  const handleSend = async (forcedContent?: string) => {
-    if (sendingRef.current) return
+  const handleSend = async (
+    forcedContent?: string,
+    protocol = false,
+    cardAction = false,
+  ): Promise<boolean> => {
+    if (
+      sendingRef.current ||
+      syncingSnapshot ||
+      running ||
+      creating ||
+      (cardAction && editing) ||
+      active?.conversation.status === 'awaiting_approval'
+    )
+      return false
     chatScroll.followLatest()
-    const selectedAttachments: AgentAttachment[] = attachments
+    const selectedAttachments: AgentAttachment[] = (protocol || cardAction ? [] : attachments)
       .filter(item => item.status !== 'uploading' && item.status !== 'error')
       .map(({ id, status, tempPath, ...agentAttachment }) => agentAttachment)
-    if (loadingConversation) return
+    if (loadingConversation) return false
     const rawContent = (forcedContent ?? inputRef.current).trim()
     if ((!rawContent && !selectedAttachments.length) || running || creating || uploadingAttachments)
-      return
+      return false
     const content = rawContent || t('chat.analyzeAttachments')
-    if (!ensureLogin()) return
+    if (!ensureLogin()) return false
     sendingRef.current = true
     const session = getSessionVersion()
     resumeRequestRef.current += 1
@@ -950,8 +1062,10 @@ export function ChatContent({
       createdAt: new Date().toISOString(),
     }
 
-    replaceComposerDraft('')
-    setAttachments([])
+    if (!protocol && !cardAction) {
+      replaceComposerDraft('')
+      setAttachments([])
+    }
     setRunning(true)
 
     let targetId: number
@@ -968,7 +1082,7 @@ export function ChatContent({
           editing.requestId,
           content,
         )
-        if (session !== getSessionVersion()) return
+        if (session !== getSessionVersion()) return false
         targetId = snapshot.conversation.id
         activeIdRef.current = targetId
         writePrivateCache(ACTIVE_KEY, targetId, session)
@@ -985,7 +1099,7 @@ export function ChatContent({
           setAttachments(selectedAttachments)
           setRunning(false)
           cancelStreamRef.current = null
-          return
+          return false
         }
       } else if (!active || active.conversation.id === 0) {
         let createCancelled = false
@@ -1006,7 +1120,7 @@ export function ChatContent({
           messages: [tempUser],
         })
         const snapshot = await agentApi.createConversation(content)
-        if (session !== getSessionVersion()) return
+        if (session !== getSessionVersion()) return false
         targetId = snapshot.conversation.id
         activeIdRef.current = targetId
         writePrivateCache(ACTIVE_KEY, targetId, session)
@@ -1018,17 +1132,25 @@ export function ChatContent({
         if (createCancelled) {
           cancelStreamRef.current = null
           setRunning(false)
-          return
+          return false
         }
       } else {
         targetId = active.conversation.id
         activeIdRef.current = targetId
-        setActive(prev => (prev ? { ...prev, messages: [...prev.messages, tempUser] } : prev))
+        if (!protocol)
+          setActive(prev => (prev ? { ...prev, messages: [...prev.messages, tempUser] } : prev))
         writePrivateCache(ACTIVE_KEY, targetId, session)
       }
-      startMessageStream(targetId, content, selectedAttachments)
+      const accepted = await startMessageStream(targetId, content, selectedAttachments)
+      // A recovered transport can reject without throwing. Preserve the draft in
+      // that path too; protocol/card actions keep their own retry state.
+      if (!accepted && session === getSessionVersion() && !protocol && !cardAction) {
+        replaceComposerDraft(content)
+        setAttachments(selectedAttachments)
+      }
+      return accepted
     } catch (e) {
-      if (session === getSessionVersion()) {
+      if (session === getSessionVersion() && !protocol && !cardAction) {
         replaceComposerDraft(content)
         setAttachments(selectedAttachments)
       }
@@ -1036,10 +1158,19 @@ export function ChatContent({
       setCreating(false)
       setRunning(false)
       showToast(e instanceof Error ? e.message : t('ui.messageCouldNotBeSentTryAgain'))
+      return false
     } finally {
       sendingRef.current = false
     }
   }
+
+  const cardSendRef = useRef(handleSend)
+  cardSendRef.current = handleSend
+  const onCardPrompt = useCallback((text: string) => cardSendRef.current(text, false, true), [])
+  const onQuizSubmit = useCallback(
+    (payload: QuizSubmission) => cardSendRef.current(JSON.stringify(payload), true, true),
+    [],
+  )
 
   const onUserMessageMenu = useCallback(
     async (message: AgentMessage) => {
@@ -1073,23 +1204,29 @@ export function ChatContent({
     [running, creating, replaceComposerDraft],
   )
 
+  const cancellingRef = useRef(false)
   const handleCancel = async () => {
-    if (!active && !creating && !running) return
+    if (cancellingRef.current || (!active && !creating && !running)) return
+    cancellingRef.current = true
+    const session = getSessionVersion()
     const currentCancel = cancelStreamRef.current
     const currentId = activeIdRef.current ?? active?.conversation.id ?? 0
     flushAnswerBuffer()
-    setCreating(false)
-    setRunning(false)
-    setStreamTool(null)
     try {
       if (currentCancel) {
         await currentCancel()
       } else if (currentId > 0) {
         await agentApi.cancel(currentId)
       }
+      if (session !== getSessionVersion()) return
+      if (currentId > 0 && activeIdRef.current === currentId && streamRunRef.current != null)
+        await resumeActive()
       showToast(t('ui.stopRequested'))
     } catch (e) {
-      showToast(e instanceof Error ? e.message : t('ui.unableToCancel'))
+      if (session === getSessionVersion())
+        showToast(e instanceof Error ? e.message : t('ui.unableToCancel'))
+    } finally {
+      cancellingRef.current = false
     }
   }
 
@@ -1159,10 +1296,21 @@ export function ChatContent({
                       onToggleThought={toggleThought}
                       onLayout={chatScroll.scrollToBottom}
                       onUserMenu={onUserMessageMenu}
+                      onCardPrompt={onCardPrompt}
+                      onQuizSubmit={onQuizSubmit}
+                      cardsDisabled={cardsDisabled}
+                      answeredQuizIds={answeredQuizIds}
                     />
                   ))}
                 </View>
               ))}
+              <ApprovalCards
+                key={active.conversation.id}
+                conversationId={active.conversation.id}
+                version={active.conversation.runVersion || 0}
+                status={active.conversation.status}
+                onRefresh={resumeActive}
+              />
               {streamTool ||
               streamImageResult ||
               streamThought ||
@@ -1175,10 +1323,7 @@ export function ChatContent({
                   ) : streamTool ? (
                     <View className="msg-tool">
                       <View className="msg-tool-dot" />
-                      <Text>
-                        {t('ui.usingTool')}
-                        {streamTool.name}
-                      </Text>
+                      <Text>{streamTool.message || `${t('ui.usingTool')}${streamTool.name}`}</Text>
                     </View>
                   ) : null}
                   {streamImageResult ? (
@@ -1193,20 +1338,26 @@ export function ChatContent({
                       <Text>{truncate(streamThought, 120)}</Text>
                     </View>
                   ) : null}
-                  {streamAnswer && !streamAnswer.includes(streamImageResult?.url || '\u0000') ? (
-                    <View className="msg-answer stream">
-                      <Markdown content={streamAnswer} />
-                      <Text className="msg-stream-cursor">▍</Text>
-                    </View>
-                  ) : null}
-                  {(running || creating) &&
-                  !streamAnswer &&
-                  !streamImageResult &&
-                  streamTool?.name !== IMAGE_TOOL ? (
+                  {streamAnswerParts.map((part, index) =>
+                    part.type === 'image' ? (
+                      <GeneratedImage
+                        key={index}
+                        result={{ url: part.url, title: part.title }}
+                        onLayout={chatScroll.scrollToBottom}
+                      />
+                    ) : part.content.trim() ? (
+                      <View key={index} className="msg-answer stream">
+                        <Markdown content={part.content} />
+                      </View>
+                    ) : null,
+                  )}
+                  {streamAnswer && running ? <Text className="msg-stream-cursor">▍</Text> : null}
+                  {(running || creating) && !streamAnswer && !streamImageResult && !streamTool ? (
                     <View className="chat-typing">
                       <View className="dot" />
                       <View className="dot" />
                       <View className="dot" />
+                      <Text>{t('ui.thinking')}</Text>
                     </View>
                   ) : null}
                 </View>
@@ -1265,6 +1416,7 @@ export function ChatContent({
         sendLabel={CHAT_COPY.inputPlaceholder}
         stopLabel={CHAT_COPY.stop}
         running={running}
+        disabled={syncingSnapshot || active?.conversation.status === 'awaiting_approval'}
         creating={creating}
         attachments={attachments}
         uploading={uploadingAttachments}
@@ -1374,6 +1526,10 @@ const MessagePart = memo(function MessagePart({
   onToggleThought,
   onLayout,
   onUserMenu,
+  onCardPrompt,
+  onQuizSubmit,
+  cardsDisabled,
+  answeredQuizIds,
 }: {
   message: AgentMessage
   imageResultUrls: Set<string>
@@ -1382,11 +1538,16 @@ const MessagePart = memo(function MessagePart({
   onToggleThought: (messageId: number) => void
   onLayout: () => void
   onUserMenu: (message: AgentMessage) => void
+  onCardPrompt: (text: string) => Promise<boolean>
+  onQuizSubmit: (payload: QuizSubmission) => Promise<boolean>
+  cardsDisabled: boolean
+  answeredQuizIds: Map<string, QuizSubmission>
 }) {
   useLocale()
   const toggle = useCallback(() => onToggleThought(message.id), [onToggleThought, message.id])
 
   if (message.role === 'user' && message.kind === 'message') {
+    const submission = parseQuizSubmission(message.content)
     return (
       <View className="msg-bubble user" onLongPress={() => onUserMenu(message)}>
         {message.attachments?.length ? (
@@ -1408,7 +1569,20 @@ const MessagePart = memo(function MessagePart({
             )}
           </View>
         ) : null}
-        <Text>{message.content}</Text>
+        <Text>
+          {submission
+            ? t('agentCards.submitted') +
+              '\n' +
+              submission.answers
+                .map(
+                  row =>
+                    row.question_id +
+                    ': ' +
+                    (Array.isArray(row.answer) ? row.answer.join(', ') : (row.answer ?? '—')),
+                )
+                .join('\n')
+            : message.content}
+        </Text>
       </View>
     )
   }
@@ -1438,15 +1612,34 @@ const MessagePart = memo(function MessagePart({
       </View>
     )
   }
+  if (message.kind === 'quiz') {
+    const quiz = normalizeQuiz(message.content)
+    return (
+      <QuizCard
+        value={message.content}
+        onSubmit={onQuizSubmit}
+        disabled={cardsDisabled}
+        answered={Boolean(quiz && answeredQuizIds.has(quiz.id))}
+        submission={quiz ? (answeredQuizIds.get(quiz.id) as QuizSubmission | undefined) : undefined}
+      />
+    )
+  }
+  if (message.kind === 'plan') return <PlanStepsCard value={message.content} />
   const artifact = parseArtifact(message)
-  if (artifact) return <FileArtifactCard artifact={artifact} />
+  if (artifact) return <ArtifactFiles artifact={artifact} />
+  if (message.kind === 'artifact')
+    return <Text className="interactive-card-error">{t('agentCards.invalid')}</Text>
   if (message.kind === 'tool_result') {
     const result = parseImageToolResult(message)
     if (result) return <GeneratedImage result={result} onLayout={onLayout} />
+    const payload = objectPayload(message.content)
     return (
-      <View className="msg-tool is-complete">
-        <Text>{t('ui.toolCompleted')}</Text>
-      </View>
+      <ResultCard
+        tool={String(payload.tool || message.toolName || '')}
+        result={payload}
+        onPrompt={onCardPrompt}
+        disabled={cardsDisabled}
+      />
     )
   }
   const parts = splitImageAnswer(message.content || t('ui.emptyResponse'))
