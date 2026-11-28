@@ -4,6 +4,7 @@ import { useLoad } from '@tarojs/taro'
 import { useState } from 'react'
 import { NavBar } from '@/components/NavBar'
 import { t, useLocale } from '@/i18n'
+import './index.scss'
 
 export default function LegalPage() {
   useLocale()
@@ -12,13 +13,13 @@ export default function LegalPage() {
   const title = t(type === 'terms' ? 'login.agreementTitle' : 'login.privacyTitle')
 
   return (
-    <ThemeView className="page legal-page">
+    <ThemeView className="legal-page">
       <NavBar title={title} showBack />
-      <View style={{ padding: '16px', lineHeight: 1.7 }}>
+      <View className="legal-body">
         {t(type === 'terms' ? 'login.termsBody' : 'login.privacyBody')
           .split('\n\n')
           .map((paragraph, index) => (
-            <Text key={index} style={{ display: 'block', marginBottom: '16px' }}>
+            <Text key={index} className="legal-paragraph">
               {paragraph}
             </Text>
           ))}

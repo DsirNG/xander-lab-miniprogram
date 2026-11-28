@@ -57,6 +57,12 @@ export default {
   "uploadFailed": "Image upload failed. Please retry.",
   "save": "Save and generate",
   "discard": "Discard edits",
+  "tabStyle": "Style",
+  "tabLayers": "Layers",
+  "tabLayout": "Layout",
+  "tabPage": "Page",
+  "noSelection": "Tap an element on the canvas to edit, or open Layers to add one.",
+  "copied": "Link copied",
   "status": {
     "queued": "Queued",
     "rendering": "Rendering",

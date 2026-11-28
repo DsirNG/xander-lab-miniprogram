@@ -1,7 +1,7 @@
 .notifications-page {
   min-height: 100vh;
   box-sizing: border-box;
-  padding-bottom: 32px;
+  padding-bottom: calc(32px + env(safe-area-inset-bottom));
   background: var(--color-canvas);
   color: var(--color-ink);
 }

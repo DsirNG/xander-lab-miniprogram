@@ -1,5 +1,123 @@
-.scan-payment-page { min-height: 100vh; background: var(--color-canvas); }
-.scan-payment-card { margin: 32rpx; padding: 32rpx; border-radius: 32rpx; display: flex; flex-direction: column; gap: 32rpx; background: var(--color-surface); color: var(--color-ink); }
-.scan-payment-name { font-size: 44rpx; font-weight: 600; }
-.scan-payment-error { color: var(--color-danger); }
-.scan-payment-skeleton { height: 160rpx; }
+.scan-payment-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+.scan-payment-body {
+  padding: 28px 20px calc(32px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.scan-payment-brand {
+  display: block;
+  text-align: center;
+  color: var(--color-ink);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.scan-payment-hint {
+  display: block;
+  text-align: center;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  line-height: 1.6;
+  padding: 0 8px;
+}
+
+.scan-payment-skeleton {
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.scan-payment-error-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-danger-soft);
+}
+
+.scan-payment-error {
+  display: block;
+  color: var(--color-danger);
+  font-size: var(--text-caption);
+  line-height: 1.5;
+  text-align: center;
+}
+
+.scan-payment-done-box {
+  padding: 18px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--color-success-soft);
+  text-align: center;
+}
+
+.scan-payment-done-text {
+  display: block;
+  color: var(--color-success);
+  font-size: var(--text-body);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.scan-payment-summary {
+  padding: 22px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.scan-payment-name {
+  display: block;
+  color: var(--color-ink);
+  font-size: var(--text-title);
+  font-weight: 600;
+  line-height: var(--leading-title);
+}
+
+.scan-payment-price-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.scan-payment-currency {
+  color: var(--color-ink);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.scan-payment-price {
+  color: var(--color-ink);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.scan-payment-duration {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.scan-payment-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}

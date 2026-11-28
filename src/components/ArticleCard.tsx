@@ -31,7 +31,9 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
         ) : null}
         <View className="meta">
           <View className="author">
-            <View className="avatar-mini">X</View>
+            <View className="avatar-mini">
+              {(article.author || 'D').trim().charAt(0).toUpperCase()}
+            </View>
             <Text>{article.author}</Text>
           </View>
           <View className="views">

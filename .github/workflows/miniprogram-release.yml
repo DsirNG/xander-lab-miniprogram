@@ -1,0 +1,84 @@
+name: Mini Program Cloud Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "Release job UUID from DinQorAI Admin"
+        required: true
+        type: string
+      action:
+        description: "Release action: preview or upload"
+        required: true
+        type: string
+      version:
+        description: "Version string (required for upload)"
+        required: false
+        default: ""
+        type: string
+      desc:
+        description: "Build / release description"
+        required: false
+        default: "DinQorAI Cloud Release"
+        type: string
+      robot:
+        description: "WeChat CI robot number (1-30)"
+        required: false
+        default: "1"
+        type: string
+      callback_base_url:
+        description: "DinQorAI public API base URL"
+        required: true
+        type: string
+      claim_token:
+        description: "One-time short-lived bearer token"
+        required: true
+        type: string
+
+concurrency:
+  group: miniprogram-release-${{ inputs.action }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Mask sensitive inputs
+        shell: bash
+        env:
+          CLAIM_TOKEN: ${{ inputs.claim_token }}
+        run: |
+          if [ -n "$CLAIM_TOKEN" ]; then
+            echo "::add-mask::$CLAIM_TOKEN"
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run cloud build and WeChat CI release
+        env:
+          MP_JOB_ID: ${{ inputs.job_id }}
+          MP_ACTION: ${{ inputs.action }}
+          MP_VERSION: ${{ inputs.version }}
+          MP_DESC: ${{ inputs.desc }}
+          MP_ROBOT: ${{ inputs.robot }}
+          MP_CALLBACK_BASE_URL: ${{ inputs.callback_base_url }}
+          MP_CLAIM_TOKEN: ${{ inputs.claim_token }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/ci-release.mjs

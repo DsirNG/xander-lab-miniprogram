@@ -57,6 +57,12 @@ export default {
   "uploadFailed": "图片上传失败，请重试",
   "save": "保存并生成",
   "discard": "放弃修改",
+  "tabStyle": "样式",
+  "tabLayers": "图层",
+  "tabLayout": "位置",
+  "tabPage": "页面",
+  "noSelection": "点击画布中的元素以编辑，或切换到图层添加元素",
+  "copied": "已复制链接",
   "status": {
     "queued": "排队中",
     "rendering": "正在渲染",

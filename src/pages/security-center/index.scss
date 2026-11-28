@@ -28,13 +28,15 @@
 }
 
 .security-input {
+  box-sizing: border-box;
   width: 100%;
-  min-height: var(--control-height);
+  height: var(--control-height);
   margin-top: var(--space-3);
   padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-md);
   background: var(--color-surface-muted);
+  color: var(--color-ink);
   font-size: var(--text-body);
   transition: background-color var(--motion-fast) var(--ease-standard);
 }

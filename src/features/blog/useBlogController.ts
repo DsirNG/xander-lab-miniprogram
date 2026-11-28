@@ -192,6 +192,7 @@ export function useBlogController(
     selectTag,
     clearFilters,
     loadMore,
+    refresh,
   }
 }
 
