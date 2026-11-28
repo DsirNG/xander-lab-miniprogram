@@ -1,4 +1,5 @@
 import { promptLogin } from '@/utils/loginPrompt'
+import { setupAppUpdateManager } from '@/utils/appUpdate'
 import './app.scss'
 import './components/Skeleton.scss'
 import Taro from '@tarojs/taro'
@@ -10,8 +11,13 @@ export default function App({ children }: { children: ReactNode }) {
   const setUser = useUserStore(state => state.setUser)
 
   useEffect(() => {
+    setupAppUpdateManager()
     refreshUser().catch(() => undefined)
   }, [refreshUser])
+
+  Taro.useDidShow?.(() => {
+    setupAppUpdateManager()
+  })
 
   useEffect(() => {
     const handleLogout = () => {
