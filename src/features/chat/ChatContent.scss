@@ -397,6 +397,14 @@
   animation: fluid-turn-enter var(--motion-normal) var(--ease-emphasized) both;
 }
 
+.msg-generated-image-grid {
+  display: flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--chat-space-2);
+}
+
 .msg-generated-image-content {
   display: block;
   max-width: 100%;

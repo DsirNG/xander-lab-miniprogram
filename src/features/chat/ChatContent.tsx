@@ -1,3 +1,6 @@
+import { PresentationCard } from '@/pages/chat/components/PresentationCard'
+import { arrangePresentations, type PresentationReply } from '@/pages/chat/presentationTimeline'
+import { presentationTools, presentationSupportTools } from '@/api/presentation'
 import { useChatScroll } from '@/hooks/useChatScroll'
 import { ReplyActions } from '@/pages/chat/components/ReplyActions'
 import { showThemedActionSheet } from '@/utils/actionSheet'
@@ -94,7 +97,7 @@ type MessageTurn = {
   key: string
   id: string
   role: 'user' | 'assistant'
-  messages: AgentMessage[]
+  messages: PresentationReply[]
   /**
    * 这一轮里已由图片工具产出的 URL 集合。
    *
@@ -114,6 +117,9 @@ type StreamToolState = {
   progress?: number
   estimated?: boolean
   saving?: boolean
+  requestedCount?: number
+  currentIndex?: number
+  completedCount?: number
 }
 
 type GeneratedImageResult = ImageToolResult & { preview?: boolean }
@@ -124,14 +130,17 @@ type ToolEventData = {
   progress?: number
   estimated?: boolean
   stage?: string
-  result?: { url?: string; title?: string }
+  requestedCount?: number
+  currentIndex?: number
+  completedCount?: number
+  result?: { url?: string; title?: string; images?: ImageToolResult['images'] }
 }
 
 function parseImageToolResult(message: AgentMessage): GeneratedImageResult | null {
   return parseImageToolResultPayload(message, API_ORIGIN)
 }
 
-function groupMessagesIntoTurns(messages: AgentMessage[]): MessageTurn[] {
+function groupMessagesIntoTurns(messages: PresentationReply[]): MessageTurn[] {
   const turns = messages.reduce<MessageTurn[]>((accumulated, message) => {
     // 集合统一在最后填充；这里先占位，避免逐条消息新建临时 Set。
     const imageResultUrls = new Set<string>()
@@ -166,7 +175,8 @@ function groupMessagesIntoTurns(messages: AgentMessage[]): MessageTurn[] {
   for (const turn of turns) {
     for (const message of turn.messages) {
       const result = parseImageToolResult(message)
-      if (result) turn.imageResultUrls.add(result.url)
+      if (result?.url) turn.imageResultUrls.add(result.url)
+      result?.images?.forEach(image => { if (image.url) turn.imageResultUrls.add(image.url) })
     }
   }
   return turns
@@ -400,11 +410,29 @@ export function ChatContent({
       ),
     [messages, streamCards, streamPlan, active?.conversation.id, active?.conversation.runVersion],
   )
-  const messageTurns = useMemo(() => groupMessagesIntoTurns(timelineMessages), [timelineMessages])
+  const messageTurns = useMemo(
+    () =>
+      groupMessagesIntoTurns(
+        arrangePresentations(
+          timelineMessages,
+          running || creating || syncingSnapshot || active?.conversation.status === 'running'
+            ? (active?.conversation.runVersion ?? 0)
+            : null,
+        ),
+      ),
+    [
+      timelineMessages,
+      running,
+      creating,
+      syncingSnapshot,
+      active?.conversation.status,
+      active?.conversation.runVersion,
+    ],
+  )
   const streamImageUrls = useMemo(() => {
     const urls = streamCards.flatMap(message => {
       const image = parseImageToolResult(message)
-      return image ? [image.url] : []
+      return image ? [...(image.url ? [image.url] : []), ...(image.images?.flatMap(item => item.url ? [item.url] : []) ?? [])] : []
     })
     if (streamImageResult) urls.push(streamImageResult.url)
     return urls
@@ -456,7 +484,7 @@ export function ChatContent({
       if (snapshot.conversation.status !== 'running') {
         const images = snapshot.messages.slice(-6).flatMap(message => {
           const image = parseImageToolResult(message)
-          if (image) return [image.url]
+          if (image) return [...(image.url ? [image.url] : []), ...(image.images?.flatMap(item => item.url ? [item.url] : []) ?? [])]
           return splitImageAnswer(message.content || '').flatMap(part =>
             part.type === 'image' ? [part.url] : [],
           )
@@ -522,7 +550,7 @@ export function ChatContent({
     } else if (ev.event === 'tool_start') {
       const data = ev.data as ToolEventData | undefined
       const name = String(data?.tool ?? t('ui.internalTool'))
-      setStreamTool({ name, message: '', ...(isImageTool(name) ? { progress: 0 } : {}) })
+      setStreamTool({ name, message: '', ...(isImageTool(name) ? { progress: 0, requestedCount: data?.requestedCount } : {}) })
       if (isImageTool(name)) setStreamImageResult(null)
     } else if (ev.event === 'tool_progress') {
       const data = ev.data as ToolEventData | undefined
@@ -535,6 +563,9 @@ export function ChatContent({
             : previous?.progress,
         estimated: data?.estimated ?? previous?.estimated,
         saving: previous?.saving || data?.stage === 'generated',
+        requestedCount: data?.requestedCount ?? previous?.requestedCount,
+        currentIndex: data?.currentIndex ?? previous?.currentIndex,
+        completedCount: data?.completedCount ?? previous?.completedCount,
       }))
     } else if (ev.event === 'image_preview') {
       const data = ev.data as ToolEventData | undefined
@@ -551,7 +582,7 @@ export function ChatContent({
     } else if (ev.event === 'tool_end' || ev.event === 'tool_result') {
       const data = ev.data as ToolEventData | undefined
       const result = data?.result
-      if (isImageTool(data?.tool) && result?.url) setStreamImageResult(null)
+      if (isImageTool(data?.tool) && (result?.url || result?.images)) setStreamImageResult(null)
       {
         const payload = objectPayload(ev.data)
         setStreamCards(previous =>
@@ -1323,7 +1354,13 @@ export function ChatContent({
                   ) : streamTool ? (
                     <View className="msg-tool">
                       <View className="msg-tool-dot" />
-                      <Text>{streamTool.message || `${t('ui.usingTool')}${streamTool.name}`}</Text>
+                      <Text>
+                        {streamTool.message ||
+                          (presentationTools.has(streamTool.name) ||
+                          presentationSupportTools.has(streamTool.name)
+                            ? t('ppt.processing')
+                            : `${t('ui.usingTool')}${streamTool.name}`)}
+                      </Text>
                     </View>
                   ) : null}
                   {streamImageResult ? (
@@ -1531,7 +1568,7 @@ const MessagePart = memo(function MessagePart({
   cardsDisabled,
   answeredQuizIds,
 }: {
-  message: AgentMessage
+  message: PresentationReply
   imageResultUrls: Set<string>
   open: boolean
   /** 收 id 而不是闭包：父层因此能用同一个 useCallback 实例，memo 才挡得住。 */
@@ -1600,6 +1637,8 @@ const MessagePart = memo(function MessagePart({
       </View>
     )
   }
+  if (message.presentationProgress)
+    return <Text className="msg-answer">{message.presentationProgress}</Text>
   if (message.kind === 'tool_call') {
     if (isImageTool(message.toolName)) return null
     return (
@@ -1631,7 +1670,17 @@ const MessagePart = memo(function MessagePart({
     return <Text className="interactive-card-error">{t('agentCards.invalid')}</Text>
   if (message.kind === 'tool_result') {
     const result = parseImageToolResult(message)
-    if (result) return <GeneratedImage result={result} onLayout={onLayout} />
+    if (result) return result.images ? (
+      <View className="msg-generated-image-grid">
+        {result.images.map((image, index) => image.status === 'failed' ? (
+          <View key={`failed-${image.index ?? index}`} className="msg-generated-image-status">
+            <Text>{t('chat.batchImageFailed', { index: (image.index ?? index) + 1 })}</Text>
+          </View>
+        ) : image.url ? (
+          <GeneratedImage key={`${image.index ?? index}-${image.url}`} result={{ url: image.url, title: image.title || '' }} onLayout={onLayout} />
+        ) : null)}
+      </View>
+    ) : result.url ? <GeneratedImage result={result as GeneratedImageResult} onLayout={onLayout} /> : null
     const payload = objectPayload(message.content)
     return (
       <ResultCard
@@ -1642,7 +1691,9 @@ const MessagePart = memo(function MessagePart({
       />
     )
   }
-  const parts = splitImageAnswer(message.content || t('ui.emptyResponse'))
+  const parts = splitImageAnswer(
+    message.content || (message.presentationDeliveries?.length ? '' : t('ui.emptyResponse')),
+  )
   return (
     <>
       {parts.map((part, index) =>
@@ -1660,6 +1711,9 @@ const MessagePart = memo(function MessagePart({
           </View>
         ) : null,
       )}
+      {message.presentationDeliveries?.map(delivery => (
+        <PresentationCard key={delivery.id} result={objectPayload(delivery.content)} />
+      ))}
       {message.role === 'assistant' && message.kind === 'answer' && message.content.trim() ? (
         <ReplyActions message={message} />
       ) : null}
@@ -1681,7 +1735,9 @@ function ImageGenerationPanel({
       <View className="msg-image-generating-title">
         <Text className="msg-image-sparkle">✦</Text>
         <Text>
-          {tool.saving ? t('chat.savingGeneratedImage') : tool.message || t('chat.generatingImage')}
+          {tool.saving ? t('chat.savingGeneratedImage') : tool.requestedCount && tool.requestedCount > 1
+            ? t('chat.generatingImageBatch', { current: tool.currentIndex || (tool.completedCount ?? 0) + 1, total: tool.requestedCount, completed: tool.completedCount ?? 0 })
+            : tool.message || t('chat.generatingImage')}
         </Text>
         <View className="msg-image-generating-dots">
           <View className="dot" />

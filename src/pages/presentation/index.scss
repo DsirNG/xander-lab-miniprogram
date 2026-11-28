@@ -1,0 +1,158 @@
+.ppt-page {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-background);
+  color: var(--color-ink);
+}
+.ppt-scroll {
+  flex: 1;
+  min-height: 0;
+}
+.ppt-body {
+  padding: 16px;
+  padding-bottom: calc(32px + env(safe-area-inset-bottom));
+}
+.ppt-status,
+.ppt-hint {
+  display: block;
+  font-size: 12px;
+  color: var(--color-ink-secondary);
+  margin-bottom: 12px;
+  line-height: 1.6;
+}
+.ppt-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+.ppt-layers {
+  flex-wrap: nowrap;
+  width: max-content;
+}
+.ppt-toolbar .ui-button {
+  margin: 0;
+}
+.ppt-notice,
+.ppt-sources {
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.ppt-error {
+  display: block;
+  color: var(--color-danger, #dc2626);
+  padding: 10px 0;
+  font-size: 13px;
+  word-break: break-all;
+}
+.ppt-source {
+  display: block;
+  color: var(--color-accent, #2563eb);
+  padding-top: 8px;
+}
+.ppt-pending {
+  min-height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-surface-muted);
+  border-radius: 12px;
+}
+.ppt-thumbnail-row {
+  display: flex;
+  gap: 8px;
+  padding: 8px 0;
+  width: max-content;
+}
+.ppt-thumbnail {
+  width: 104px;
+  padding: 4px;
+  border: 1px solid var(--color-divider);
+  border-radius: 8px;
+  font-size: 11px;
+}
+.ppt-thumbnail.selected {
+  border-color: var(--color-ink);
+}
+.ppt-thumbnail image {
+  width: 104px;
+  height: 59px;
+}
+.ppt-thumbnail text {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ppt-scene-host {
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.ppt-scene {
+  position: absolute;
+  transform-origin: 0 0;
+  overflow: hidden;
+}
+.ppt-element {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.ppt-element.selected {
+  outline: 4px solid #8b5cf6;
+  outline-offset: -4px;
+}
+.ppt-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 56px;
+  height: 56px;
+  background: #8b5cf6;
+  border: 4px solid #ffffff;
+  box-sizing: border-box;
+}
+.ppt-svg-crop {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+}
+.ppt-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.ppt-field text {
+  width: 80px;
+  flex-shrink: 0;
+}
+.ppt-field input {
+  flex: 1;
+  min-width: 0;
+  background: var(--color-surface-muted);
+  padding: 8px;
+  border-radius: 8px;
+}
+.ppt-inspector {
+  padding: 12px;
+  border: 1px solid var(--color-divider);
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.ppt-editor textarea {
+  width: 100%;
+  min-height: 80px;
+  box-sizing: border-box;
+  padding: 10px;
+  background: var(--color-surface-muted);
+  border-radius: 8px;
+  margin-top: 8px;
+}

@@ -30,3 +30,12 @@ Thumbs.db
 
 # Local design-review artifacts
 .product-design-audit/
+
+# Local release, QA screenshots and wrangler artifacts
+artifacts/.wrangler/
+artifacts/*.png
+artifacts/*.jpg
+artifacts/*.json
+artifacts/*.jsonc
+artifacts/release-*
+artifacts/ui-audit-*/

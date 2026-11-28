@@ -3,6 +3,7 @@ import type { AgentMessage } from '@/api/agent'
 export type ImageToolResult = {
   url: string
   title?: string
+  images?: Array<{ url?: string; title?: string; status?: 'completed' | 'failed'; index?: number }>
 }
 
 export const IMAGE_TOOL = 'image_generate'
@@ -29,11 +30,28 @@ export function parseImageToolResult(
       tool?: unknown
       url?: unknown
       title?: unknown
-      result?: { url?: unknown; title?: unknown }
+      images?: unknown
+      result?: { url?: unknown; title?: unknown; images?: unknown }
     }
     const tool = typeof payload.tool === 'string' ? payload.tool : message.toolName
-    const result = payload.result || payload
-    if (!isImageTool(tool) || typeof result.url !== 'string' || !result.url) return null
+    const result: { url?: unknown; title?: unknown; images?: unknown } = payload.result || payload
+    if (!isImageTool(tool)) return null
+    if (Array.isArray(result.images)) {
+      const images: NonNullable<ImageToolResult['images']> = []
+      result.images.forEach((value, index) => {
+        if (!value || typeof value !== 'object') return
+        const image = value as Record<string, unknown>
+        if (image.status === 'failed') {
+          images.push({ status: 'failed', index: typeof image.index === 'number' ? image.index : index })
+          return
+        }
+        if (typeof image.url !== 'string' || !image.url) return
+        images.push({ url: absoluteMediaUrl(image.url, apiOrigin), ...(typeof image.title === 'string' ? { title: image.title } : {}), status: 'completed', index: typeof image.index === 'number' ? image.index : index })
+      })
+      const firstImage = images.find(image => image.status === 'completed' && image.url)
+      return firstImage?.url ? { url: firstImage.url, images, ...(firstImage.title ? { title: firstImage.title } : {}) } : null
+    }
+    if (typeof result.url !== 'string' || !result.url) return null
     return {
       url: absoluteMediaUrl(result.url, apiOrigin),
       ...(typeof result.title === 'string' ? { title: result.title } : {}),
