@@ -90,7 +90,6 @@ export default function AccountSettingsPage() {
       // Dismissing the chooser keeps the current preference.
     }
   }
-  const comingSoon = () => void Taro.showToast({ title: t('profile.comingSoon'), icon: 'none' })
   const signOut = async () => {
     const result = await Taro.showModal({
       title: t('preferences.signOut'),
@@ -156,9 +155,6 @@ export default function AccountSettingsPage() {
 
         <Text className="settings-section-title">{t('preferences.supportGroup')}</Text>
         <View className="settings-list">
-          <SettingsRow icon="star" title={t('profile.favorites')} onClick={comingSoon} />
-          <SettingsRow icon="help" title={t('profile.help')} onClick={comingSoon} />
-          <SettingsRow icon="feedback" title={t('profile.feedback')} onClick={comingSoon} />
           <SettingsRow
             icon="article"
             title={t('login.agreementTitle')}
