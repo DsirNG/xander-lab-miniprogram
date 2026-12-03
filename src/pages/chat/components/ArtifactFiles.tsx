@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
+import { FileArtifactIcon } from '@/components/FileArtifactIcon'
 import { Button } from '@/components/ui/Button'
 import { Markdown } from '@/components/Markdown'
 import { t, useLocale } from '@/i18n'
@@ -90,7 +91,12 @@ export function ArtifactFiles({ artifact }: { artifact: Artifact }) {
   }
   return (
     <View className="interactive-card">
-      <Text className="interactive-card-title">{artifact.name || t('agentCards.files')}</Text>
+      <View className="interactive-file-heading">
+        <FileArtifactIcon filename={file.path} format={artifact.format} />
+        <Text className="interactive-card-title interactive-file-name">
+          {artifact.name || file.path}
+        </Text>
+      </View>
       {artifact.summary ? (
         <Text className="interactive-card-description">{artifact.summary}</Text>
       ) : null}
@@ -107,7 +113,10 @@ export function ArtifactFiles({ artifact }: { artifact: Artifact }) {
               setPreview(false)
             }}
           >
-            {item.path}
+            <View className="interactive-file-heading">
+              <FileArtifactIcon filename={item.path} format={artifact.format} size={28} />
+              <Text className="interactive-file-name">{item.path}</Text>
+            </View>
           </Button>
         ))}
       </View>

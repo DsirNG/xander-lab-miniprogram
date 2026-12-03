@@ -1,3 +1,4 @@
+import { FileArtifactIcon } from '@/components/FileArtifactIcon'
 import { PresentationCard } from '@/pages/chat/components/PresentationCard'
 import { arrangePresentations, type PresentationReply } from '@/pages/chat/presentationTimeline'
 import { presentationTools, presentationSupportTools } from '@/api/presentation'
@@ -1599,7 +1600,7 @@ const MessagePart = memo(function MessagePart({
                 />
               ) : (
                 <View key={attachment.url} className="msg-user-file">
-                  <Icon name="article" />
+                  <FileArtifactIcon filename={attachment.name} size={40} />
                   <Text>{attachment.name}</Text>
                 </View>
               ),

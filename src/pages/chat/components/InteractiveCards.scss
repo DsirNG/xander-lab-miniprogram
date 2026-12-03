@@ -128,3 +128,15 @@
   color: var(--color-ink-muted);
   text-decoration: line-through;
 }
+
+.interactive-file-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.interactive-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

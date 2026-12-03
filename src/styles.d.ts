@@ -12,3 +12,8 @@ declare namespace JSX {
     }
   }
 }
+
+declare module '*.png' {
+  const src: string
+  export default src
+}

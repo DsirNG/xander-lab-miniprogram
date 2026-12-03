@@ -2,9 +2,9 @@ import { useRef, useState } from 'react'
 import { Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { Button } from '@/components/ui/Button'
-import { PresentationImage } from '@/components/PresentationImage'
+import { FileArtifactIcon } from '@/components/FileArtifactIcon'
 import { usePresentation } from '@/hooks/usePresentation'
-import { openPresentation, presentationResult, safeMedia } from '@/api/presentation'
+import { openPresentation, presentationResult } from '@/api/presentation'
 import { t, useLocale } from '@/i18n'
 import './InteractiveCards.scss'
 export function PresentationCard({ result }: { result: unknown }) {
@@ -21,7 +21,6 @@ function LiveCard({ id, title }: { id: string; title: string }) {
     [busy, setBusy] = useState(false),
     [failed, setFailed] = useState(false),
     lock = useRef(false)
-  const cover = data?.status === 'completed' ? safeMedia(data.files?.previews?.[0]?.url) : ''
   const open = async () => {
     if (lock.current) return
     lock.current = true
@@ -39,13 +38,16 @@ function LiveCard({ id, title }: { id: string; title: string }) {
   return (
     <View className="interactive-card ppt-card">
       <View
+        className="interactive-file-heading"
         ariaRole="button"
         ariaLabel={t('ppt.preview')}
         onClick={() => Taro.navigateTo({ url: `/pages/presentation/index?id=${id}` })}
       >
-        {cover ? <PresentationImage src={cover} /> : null}
-        <Text className="interactive-card-title">{data?.deck.title || title}</Text>
-        <Text className="interactive-card-meta">{t('ppt.editable')}</Text>
+        <FileArtifactIcon format="pptx" />
+        <View className="interactive-file-name">
+          <Text className="interactive-card-title">{data?.deck.title || title}</Text>
+          <Text className="interactive-card-meta">{t('ppt.editable')}</Text>
+        </View>
       </View>
       <Text className="interactive-card-description">
         {data ? t(`ppt.status.${data.status}`) : t('ppt.loading')}
