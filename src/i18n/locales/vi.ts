@@ -384,6 +384,7 @@ export default {
     scheduledCount: 'Runs ({{count}})',
   },
   ui: {
+    retry: 'Thử lại',
     files: 'Tệp',
     libraryImages: 'Hình ảnh',
     libraryNoImages: 'Chưa có hình ảnh',

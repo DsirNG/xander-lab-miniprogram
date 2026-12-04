@@ -370,6 +370,7 @@ export default {
     scheduledCount: '执行记录（{{count}}）',
   },
   ui: {
+    retry: '重试',
     files: '文件',
     libraryImages: '图片',
     libraryNoImages: '暂无图片',

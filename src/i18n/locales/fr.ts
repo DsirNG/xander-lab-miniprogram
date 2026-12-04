@@ -384,6 +384,7 @@ export default {
     scheduledCount: 'Runs ({{count}})',
   },
   ui: {
+    retry: 'Réessayer',
     files: 'Fichiers',
     libraryImages: 'Images',
     libraryNoImages: 'Aucune image',
