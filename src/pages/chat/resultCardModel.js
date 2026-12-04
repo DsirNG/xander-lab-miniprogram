@@ -2,9 +2,14 @@
 export const CARD_TOOLS = {
     emit_quiz: "quiz",
     emit_artifact: "files",
+    generate_document: "files",
+    convert_document: "files",
     image_generate: "image",
     image_resend: "image",
     plan_tasks: "steps",
+    read_skill: "skill",
+    read_audio: "audio",
+    transcribe_music: "music",
     blog_generate: "article",
     query_posts: "posts",
     query_unsynced_posts: "posts",
@@ -195,7 +200,8 @@ export function resultCardModel(tool, raw) {
                         row.topic ||
                         row.subject ||
                         row.memoryKey ||
-                        row.objective,
+                        row.objective ||
+                        row.name,
                 ),
                 description: text(
                     (family === "mail" ? row.message : "") ||
@@ -205,7 +211,9 @@ export function resultCardModel(tool, raw) {
                         row.verdict ||
                         row.findings ||
                         row.conclusion ||
-                        row.hint,
+                        (family === "audio"
+                            ? row.transcript || row.acousticAnalysis
+                            : ""),
                 ),
                 status: text(family === "mail" ? result.deliveryStatus || "UNKNOWN" : status),
                 fields: [
@@ -234,6 +242,14 @@ export function resultCardModel(tool, raw) {
                     "mastered",
                     "steps",
                     "toolCalls",
+                    "instrument",
+                    "estimatedKey",
+                    "tempoBpm",
+                    "timeSignature",
+                    "measureCount",
+                    "noteCount",
+                    "detectedLanguage",
+                    "durationSec",
                 ]
                     .filter((key) => row[key] != null && row[key] !== "")
                     .map((key) => ({
@@ -285,6 +301,17 @@ export function cardFieldValue(field, translate) {
         const translated = translate(key);
         return translated === key ? field.value : translated;
     }
+    if (field.key === "instrument") {
+        const key = `agentCards.instruments.${field.value}`;
+        const translated = translate(key);
+        return translated === key ? field.value : translated;
+    }
+    if (field.key === "tempoBpm" && Number.isFinite(Number(field.value))) {
+        return `${Math.round(Number(field.value))} BPM`;
+    }
+    if (field.key === "durationSec" && Number.isFinite(Number(field.value))) {
+        return `${Math.round(Number(field.value))}s`;
+    }
     if (["true", "false"].includes(field.value)) return translate(`agentCards.${field.value === "true" ? "yes" : "no"}`);
     return field.value;
 }
@@ -327,7 +354,11 @@ export function restoreResultMessages(messages = [], events = [], conversationId
     for (const event of [...events].sort((a, b) => Number(a.id) - Number(b.id))) {
         const data = objectPayload(event.dataContent);
         if (event.eventType === "plan" || typeof data.tool !== "string") continue;
-        if (["emit_artifact", "emit_quiz"].includes(data.tool) && !data.error && data.result?.ok !== false)
+        if (
+            ["emit_artifact", "generate_document", "convert_document", "emit_quiz", "read_skill"].includes(data.tool) &&
+            !data.error &&
+            data.result?.ok !== false
+        )
             continue;
         projected.push({
             id: -event.id,

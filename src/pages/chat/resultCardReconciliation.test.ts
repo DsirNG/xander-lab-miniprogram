@@ -57,3 +57,14 @@ it('restores tool-only turns before the following user message', () => {
   const cards = restoreResultMessages(users, [event(3, 1, 'tool-only', {})], 7)
   expect(cards.map(message => message.id)).toEqual([10, -3, 20])
 })
+
+it('skips non-failed document and skill deliveries on restore while keeping failed outcomes', () => {
+  const events = [
+    { id: 1, runVersion: 1, eventType: 'tool_result', dataContent: JSON.stringify({ tool: 'generate_document', invocationId: 'doc-1', result: { ok: true } }) },
+    { id: 2, runVersion: 1, eventType: 'tool_result', dataContent: JSON.stringify({ tool: 'read_skill', invocationId: 'skill-1', result: { ok: true } }) },
+    { id: 3, runVersion: 1, eventType: 'tool_result', dataContent: JSON.stringify({ tool: 'convert_document', invocationId: 'doc-2', error: 'Convert failed', result: { ok: false } }) },
+  ]
+  const cards = restoreResultMessages([], events, 7)
+  expect(cards).toHaveLength(1)
+  expect(cards[0].toolName).toBe('convert_document')
+})

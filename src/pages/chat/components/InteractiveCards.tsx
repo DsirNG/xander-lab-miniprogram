@@ -27,6 +27,35 @@ const statusLabel = (status: string) => {
   return value.startsWith('agentCards.') ? status : value
 }
 
+const sanitizeDetailPayload = (raw: unknown): unknown => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw
+  const clean: Record<string, unknown> = { ...(raw as Record<string, unknown>) }
+  delete clean.hint
+  delete clean.guidance
+  if (clean.result && typeof clean.result === 'object' && !Array.isArray(clean.result)) {
+    clean.result = sanitizeDetailPayload(clean.result)
+  }
+  if (clean.data && typeof clean.data === 'object' && !Array.isArray(clean.data)) {
+    clean.data = sanitizeDetailPayload(clean.data)
+  }
+  return clean
+}
+
+const hasVisibleRowContent = (
+  row: ReturnType<typeof resultCardModel>['rows'][number],
+  family: string,
+) =>
+  Boolean(
+    family === 'memory' ||
+      row.title ||
+      row.id ||
+      row.description ||
+      row.status ||
+      row.fields.length ||
+      row.topics.length ||
+      row.actions.length,
+  )
+
 export function ResultCard({
   tool,
   result,
@@ -45,7 +74,8 @@ export function ResultCard({
   const [error, setError] = useState(false)
   const [article, setArticle] = useState<{ title: string; content: string } | null>(null)
   const lock = useRef(false)
-  if (['quiz', 'files', 'image', 'steps'].includes(card.family) && !card.failed) return null
+  if (['quiz', 'files', 'image', 'steps', 'skill'].includes(card.family) && !card.failed) return null
+  const visibleRows = card.rows.filter(row => hasVisibleRowContent(row, card.family))
   const perform = async (action: CardAction) => {
     if (lock.current || disabled) return
     lock.current = true
@@ -87,7 +117,7 @@ export function ResultCard({
   return (
     <View className="interactive-card">
       <View className="interactive-card-header">
-        <Text>{label(card.family)}</Text>
+        <Text>{card.family === 'tool' && tool ? `${label(card.family)} · ${tool}` : label(card.family)}</Text>
         <Text>{label(card.statusLabel || (card.failed ? 'failed' : card.partial ? 'partial' : 'completed'))}</Text>
       </View>
       {card.notice ? <Text className="interactive-card-meta">{label(card.notice)}</Text> : null}
@@ -98,7 +128,7 @@ export function ResultCard({
           {label(`fields.${field.key}`)}: {cardFieldValue(field, t)}
         </Text>
       ))}
-      {card.rows.map((row, index) => (
+      {visibleRows.map((row, index) => (
         <View key={`${row.id}:${index}`} className="interactive-card-row">
           <Text className="interactive-card-title">
             {card.family === 'memory'
@@ -146,7 +176,7 @@ export function ResultCard({
       </Button>
       {details ? (
         <Text className="interactive-card-description" selectable>
-          {JSON.stringify(result, null, 2)}
+          {JSON.stringify(sanitizeDetailPayload(result), null, 2)}
         </Text>
       ) : null}
       {article ? (
