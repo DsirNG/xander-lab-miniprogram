@@ -8,21 +8,31 @@ export type UserInfo = {
   tier: string
   tierExpiresAt: string | null
   email: string | null
+  phoneBound?: boolean
+  phoneMasked?: string | null
   createdAt: string
 }
 
 export type TokenResponse = {
-  accessToken?: string
-  refreshToken?: string
+  accessToken?: string | null
+  refreshToken?: string | null
   tokenType?: string
   expiresIn?: number
-  userInfo?: UserInfo
-  /** 邮箱为空（临时微信账号）时为 true，前端据此引导绑定邮箱 */
+  userInfo?: UserInfo | null
   needsEmailBinding?: boolean
-  /** 首次微信登录（openid 未注册）为 true：未建号，需用 pendingBindToken 绑定邮箱或跳过 */
+  /** 未绑定已验证手机号时为 true，需通过 pendingBindToken 完成手机号短信绑定 */
   pendingBind?: boolean
-  /** 待绑定凭证（10 分钟有效，仅用于 wechat-bind / wechat-skip 端点） */
-  pendingBindToken?: string
+  pendingPhoneBind?: boolean
+  pendingBindToken?: string | null
+  /** 手机号已归属另一未占槽位主账号时返回确认关联凭证 */
+  needsConfirmLink?: boolean
+  confirmLinkToken?: string
+  linkTarget?: {
+    nickname: string
+    phoneMasked: string
+  }
+  identityType?: 'email' | 'wechat'
+  identityDisplay?: string
 }
 
 export type QrLoginStatus = {
@@ -49,9 +59,9 @@ export const authApi = {
   },
   /**
    * 微信小程序登录：Taro.login() 的 code 换取平台 token。
-   * - openid 已注册 / 已绑定既有账号 → 直接返回 token（自动写入本地凭证）。
-   * - openid 首次登录 → 返回 pendingBind=true + pendingBindToken，不写入凭证，
-   *   由页面引导用户绑定邮箱（与 PC 同号）或跳过绑定。
+   * - openid 已绑定有手机号的主账号 → 直接返回正式 token（自动写入本地凭证）。
+   * - openid 首次登录或历史未绑手机号账号 → 返回 pendingPhoneBind=true + pendingBindToken，
+   *   不签发正式凭证，由页面引导用户验证手机号完成绑定或关联既有主账号。
    */
   wechatLogin: async (code: string) => {
     const response = await request<TokenResponse>('/api/auth/wechat-login', {
@@ -63,29 +73,52 @@ export const authApi = {
     }
     return response
   },
-  /** 首次微信登录「绑定邮箱」：邮箱已是既有 PC 账号时合并为同一账号 */
-  bindWechat: async (pendingBindToken: string, email: string, code: string) => {
-    const response = await request<TokenResponse>('/api/auth/wechat-bind', {
+  /** 发送手机号短信验证码（阿里云 PNVS） */
+  smsSend: (phone: string, consent: boolean) =>
+    request<{ challenge: string; retryAfter: number; expiresIn: number }>('/api/auth/sms/send', {
       method: 'POST',
-      data: { pendingBindToken, email, code },
+      data: { phone, consent },
+    }),
+  /** 手机号短信验证码直接登录 */
+  smsLogin: async (phone: string, code: string, challenge: string, consent: boolean) => {
+    const response = await request<TokenResponse>('/api/auth/sms/login', {
+      method: 'POST',
+      data: { phone, code, challenge, consent },
     })
     if (response.accessToken) {
       saveTokenPair(response as TokenPair)
     }
     return response
   },
-  /** 首次微信登录「跳过绑定」：创建临时微信账号（稍后可在账户设置里补绑邮箱） */
-  skipBind: async (pendingBindToken: string) => {
-    const response = await request<TokenResponse>('/api/auth/wechat-skip', {
+  /** 非手机号登录强制绑定手机号；若手机号已属既有主账号则返回 needsConfirmLink */
+  bindPhone: async (
+    pendingBindToken: string,
+    phone: string,
+    code: string,
+    challenge: string,
+    consent: boolean,
+  ) => {
+    const response = await request<TokenResponse>('/api/auth/phone/bind', {
       method: 'POST',
-      data: { pendingBindToken },
+      data: { pendingBindToken, phone, code, challenge, consent },
     })
     if (response.accessToken) {
       saveTokenPair(response as TokenPair)
     }
     return response
   },
-  /** 已登录的未绑定微信账号补绑邮箱：邮箱已是既有 PC 账号时执行账号合并 */
+  /** 确认将待绑定微信或邮箱关联至既有手机号主账号 */
+  confirmPhoneLink: async (confirmLinkToken: string) => {
+    const response = await request<TokenResponse>('/api/auth/phone/confirm-link', {
+      method: 'POST',
+      data: { confirmLinkToken },
+    })
+    if (response.accessToken) {
+      saveTokenPair(response as TokenPair)
+    }
+    return response
+  },
+  /** 已登录的未绑定邮箱账号在安全中心补绑邮箱 */
   bindExisting: async (email: string, code: string) => {
     const response = await request<TokenResponse>('/api/auth/wechat-bind-existing', {
       method: 'POST',

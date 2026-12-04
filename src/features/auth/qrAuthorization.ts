@@ -18,6 +18,10 @@ export async function readWaitingQr(ticket: string): Promise<QrLoginStatus> {
   return state
 }
 
+export type QrAuthorizationOutcome =
+  | { status: 'confirmed' }
+  | { status: 'pending_phone_bind'; pendingBindToken: string }
+
 /** 只有用户明确确认后调用；异步步骤之间检查页面是否仍然有效。 */
 export async function authorizeQrLogin(
   ticket: string,
@@ -26,7 +30,7 @@ export async function authorizeQrLogin(
     onUser: (user: UserInfo) => void
     allowWechatLogin: boolean
   },
-) {
+): Promise<QrAuthorizationOutcome> {
   const checkActive = () => {
     if (!options.active()) throw new Error(t('login.qrCancelled'))
   }
@@ -43,21 +47,20 @@ export async function authorizeQrLogin(
     const credential = await Taro.login()
     checkActive()
     if (!credential.code) throw new Error(t('login.wxCredentialFailed'))
-    let response = await authApi.wechatLogin(credential.code)
+    const response = await authApi.wechatLogin(credential.code)
     syncSession(response)
     checkActive()
-    if (response.pendingBind) {
+    if (response.pendingBind || response.pendingPhoneBind) {
       if (!response.pendingBindToken) throw new Error(t('login.bindCredentialExpired'))
-      // 微信交互后可能已超过二维码有效期，建号前再验证一次。
+      // 微信交互后可能已超过二维码有效期，跳转绑定手机号前再验证一次。
       await readWaitingQr(ticket)
       checkActive()
-      response = await authApi.skipBind(response.pendingBindToken)
-      syncSession(response)
+      return { status: 'pending_phone_bind', pendingBindToken: response.pendingBindToken }
     }
-    checkActive()
     if (!authApi.isLoggedIn() || !response.userInfo) throw new Error(t('login.loginFailed'))
   }
   await readWaitingQr(ticket)
   checkActive()
   await authApi.confirmQrLogin(ticket)
+  return { status: 'confirmed' }
 }

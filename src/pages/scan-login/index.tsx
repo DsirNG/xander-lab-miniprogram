@@ -94,12 +94,21 @@ export default function ScanLogin() {
     busy.current = true
     setLoading(true)
     try {
-      await authorizeQrLogin(ticket, {
+      const outcome = await authorizeQrLogin(ticket, {
         active: () => active.current,
         onUser: info => useUserStore.getState().setUser(info),
         allowWechatLogin: !fromExistingLogin && agreed,
       })
       if (!active.current) return
+      if (outcome?.status === 'pending_phone_bind') {
+        busy.current = false
+        setLoading(false)
+        await openLogin(
+          () => void confirm(true),
+          `?pendingBindToken=${encodeURIComponent(outcome.pendingBindToken)}`,
+        )
+        return
+      }
       setCompleted(true)
       Taro.showToast({ title: t('login.qrConfirmed'), icon: 'success' })
       exitTimer.current = setTimeout(exit, 700)

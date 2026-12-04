@@ -174,3 +174,22 @@ it('renders a persistent error and prevents authorization when metadata fails', 
   expect(html).toContain('login.qrRetry')
   expect(state.authorize).not.toHaveBeenCalled()
 })
+
+it('navigates to mandatory phone binding when WeChat scan has no bound phone and resumes confirmation on return', async () => {
+  state.authorize
+    .mockResolvedValueOnce({ status: 'pending_phone_bind', pendingBindToken: 'pending-wx-token' })
+    .mockResolvedValueOnce({ status: 'confirmed' })
+  await load()
+  state.actions.get('scan-login-checkbox ')!()
+  render()
+  state.actions.get('login.qrAgreeAndLogin')!()
+  await vi.waitFor(() =>
+    expect(state.openLogin).toHaveBeenCalledWith(
+      expect.any(Function),
+      '?pendingBindToken=pending-wx-token',
+    ),
+  )
+  state.loggedIn = true
+  state.openLogin.mock.calls[0][0]()
+  await vi.waitFor(() => expect(state.authorize).toHaveBeenCalledTimes(2))
+})

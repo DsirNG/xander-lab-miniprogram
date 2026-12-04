@@ -12,6 +12,10 @@ const state = vi.hoisted(() => ({
   actions: new Map<string, (event?: any) => any>(),
   password: vi.fn(),
   wechat: vi.fn(),
+  smsSend: vi.fn(),
+  smsLogin: vi.fn(),
+  bindPhone: vi.fn(),
+  confirmPhoneLink: vi.fn(),
   wx: vi.fn(),
   setUser: vi.fn(),
   continuation: null as null | (() => void),
@@ -75,7 +79,16 @@ vi.mock('@tarojs/components', () => ({
 vi.mock('@/components/ThemeView', () => ({ ThemeView: 'main' }))
 vi.mock('@/components/NavBar', () => ({ NavBar: () => null }))
 vi.mock('@/i18n', () => ({ t: (key: string) => key, useLocale: () => 'zh' }))
-vi.mock('@/api/auth', () => ({ authApi: { login: state.password, wechatLogin: state.wechat } }))
+vi.mock('@/api/auth', () => ({
+  authApi: {
+    login: state.password,
+    wechatLogin: state.wechat,
+    smsSend: state.smsSend,
+    smsLogin: state.smsLogin,
+    bindPhone: state.bindPhone,
+    confirmPhoneLink: state.confirmPhoneLink,
+  },
+}))
 vi.mock('@/store/user', () => ({
   useUserStore: (selector: any) => selector({ setUser: state.setUser }),
 }))
@@ -110,7 +123,14 @@ beforeEach(() => {
   state.password.mockReset().mockResolvedValue({ userInfo: { username: 'alice' } })
   state.navigate.mockReset().mockResolvedValue(undefined)
   state.wx.mockReset().mockResolvedValue({ code: 'code' })
-  state.wechat.mockReset().mockResolvedValue({ pendingBind: true, pendingBindToken: 'pending' })
+  state.wechat.mockReset().mockResolvedValue({
+    pendingBind: true,
+    pendingPhoneBind: true,
+    pendingBindToken: 'pending',
+  })
+  state.smsSend.mockReset().mockResolvedValue({ challenge: 'ch-1', retryAfter: 60, expiresIn: 300 })
+  state.bindPhone.mockReset().mockResolvedValue({ userInfo: { username: 'u100' } })
+  state.confirmPhoneLink.mockReset().mockResolvedValue({ userInfo: { username: 'u100' } })
 })
 it('keeps username password login available for existing accounts', async () => {
   passwordForm()
@@ -159,6 +179,37 @@ it('offers existing-account linking without a skip-and-create action', async () 
   html = render()
   expect(html).toContain('login.bindAndLogin')
   expect(html).not.toContain('login.skipBind')
+})
+
+it('opens directly in phone-bind mode from scan-login and confirms linking to an existing primary account', async () => {
+  const continuation = vi.fn()
+  state.continuation = continuation
+  render()
+  state.load({ pendingBindToken: 'scan-pending-token' })
+  let html = render()
+  expect(html).toContain('login.bindTitle')
+  expect(html).not.toContain('login.skipBind')
+
+  state.actions.get('login.phonePlaceholder')!({ detail: { value: '13800138999' } })
+  render()
+  await state.actions.get('login.sendCode')!()
+  render()
+  state.actions.get('login.codePlaceholder')!({ detail: { value: '123456' } })
+  state.bindPhone.mockResolvedValueOnce({
+    needsConfirmLink: true,
+    confirmLinkToken: 'confirm-link-token',
+    linkTarget: { nickname: 'DinQor8999', phoneMasked: '138****8999' },
+  })
+  render()
+  await state.actions.get('login.bindAndLogin')!()
+  html = render()
+  expect(html).toContain('login.confirmLinkTitle')
+
+  await state.actions.get('login.confirmLinkSubmit')!()
+  await Promise.resolve()
+  expect(state.confirmPhoneLink).toHaveBeenCalledWith('confirm-link-token')
+  expect(state.setUser).toHaveBeenCalledWith({ username: 'u100' })
+  expect(continuation).toHaveBeenCalledTimes(1)
 })
 it('blocks repeated password submission before the React loading update', async () => {
   state.password.mockReturnValue(new Promise(() => {}))
