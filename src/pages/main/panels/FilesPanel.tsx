@@ -4,9 +4,9 @@ import { logImageFailure } from '@/utils/imageDiagnostics'
 import { Skeleton, SkeletonBlock } from '@/components/Skeleton'
 import { Image, ScrollView, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { authApi } from '@/api/auth'
-import { libraryApi, type LibraryImage } from '@/api/library'
+import { LIBRARY_PAGE_SIZE, libraryApi, type LibraryImage } from '@/api/library'
 import { NavBar } from '@/components/NavBar'
 import { t, useLocale } from '@/i18n'
 import { ensureLogin, useUserStore } from '@/store/user'
@@ -39,11 +39,29 @@ export function FilesPanel({
   )
 }
 
+function mergeUniqueImages(current: LibraryImage[], incoming: LibraryImage[]): LibraryImage[] {
+  const seen = new Set(current.map(item => item.id))
+  const next = [...current]
+  for (const item of incoming) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id)
+      next.push(item)
+    }
+  }
+  return next
+}
+
 function LibraryList({ active }: { active: boolean }) {
   const [refreshing, setRefreshing] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [images, setImages] = useState<LibraryImage[]>([])
+  const [hasMore, setHasMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [loadMoreError, setLoadMoreError] = useState(false)
   const [visited, setVisited] = useState(active)
+  const pageRef = useRef(1)
+  const requestIdRef = useRef(0)
+  const loadingMoreRef = useRef(false)
   useEffect(() => {
     if (active) setVisited(true)
   }, [active])
@@ -52,28 +70,66 @@ function LibraryList({ active }: { active: boolean }) {
   useEffect(() => {
     if (!visited) return
     let cancelled = false
+    const requestId = ++requestIdRef.current
+    pageRef.current = 1
+    loadingMoreRef.current = false
+    setLoadingMore(false)
+    setLoadMoreError(false)
     void libraryApi
-      .images()
-      .then(next => {
-        if (cancelled) return
-        setImages(next.map(image => ({ ...image, url: absoluteMediaUrl(image.url, API_ORIGIN) })))
+      .images(1, LIBRARY_PAGE_SIZE)
+      .then(page => {
+        if (cancelled || requestId !== requestIdRef.current) return
+        setImages(
+          page.records.map(image => ({ ...image, url: absoluteMediaUrl(image.url, API_ORIGIN) })),
+        )
+        setHasMore(page.hasMore)
         setStatus('ready')
       })
       .catch(() => {
-        if (!cancelled) setStatus('error')
+        if (!cancelled && requestId === requestIdRef.current) setStatus('error')
       })
       .finally(() => {
-        if (!cancelled) setRefreshing(false)
+        if (!cancelled && requestId === requestIdRef.current) setRefreshing(false)
       })
     return () => {
       cancelled = true
     }
   }, [visited, attempt])
 
+  const loadMore = useCallback(() => {
+    if (loadingMoreRef.current || !hasMore || status !== 'ready') return
+    loadingMoreRef.current = true
+    setLoadingMore(true)
+    setLoadMoreError(false)
+    const requestId = ++requestIdRef.current
+    const nextPage = pageRef.current + 1
+    void libraryApi
+      .images(nextPage, LIBRARY_PAGE_SIZE)
+      .then(page => {
+        if (requestId !== requestIdRef.current) return
+        const nextItems = page.records.map(image => ({
+          ...image,
+          url: absoluteMediaUrl(image.url, API_ORIGIN),
+        }))
+        setImages(current => mergeUniqueImages(current, nextItems))
+        pageRef.current = nextPage
+        setHasMore(page.hasMore)
+      })
+      .catch(() => {
+        if (requestId === requestIdRef.current) setLoadMoreError(true)
+      })
+      .finally(() => {
+        loadingMoreRef.current = false
+        if (requestId === requestIdRef.current) setLoadingMore(false)
+      })
+  }, [hasMore, status])
+
   return (
     <ScrollView
       scrollY
       className="main-panel__scroll"
+      lowerThreshold={120}
+      onScrollToLower={loadMore}
       refresherEnabled={active}
       refresherTriggered={refreshing}
       refresherBackground="transparent"
@@ -113,6 +169,22 @@ function LibraryList({ active }: { active: boolean }) {
         )}
         {status === 'ready' && images.length === 0 && (
           <View className="library-status">{t('ui.libraryNoImages')}</View>
+        )}
+        {loadingMore && <Skeleton layout="images" count={3} />}
+        {status === 'ready' && loadMoreError && (
+          <View className="library-status">
+            <Text>{t('ui.libraryLoadError')}</Text>
+            <View className="library-action" onClick={loadMore}>
+              {t('ui.retry')}
+            </View>
+          </View>
+        )}
+        {status === 'ready' && hasMore && !loadingMore && !loadMoreError && (
+          <View className="library-status">
+            <View className="library-action" onClick={loadMore}>
+              {t('ui.libraryLoadMore')}
+            </View>
+          </View>
         )}
       </View>
     </ScrollView>
