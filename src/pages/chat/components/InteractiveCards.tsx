@@ -117,8 +117,14 @@ export function ResultCard({
   return (
     <View className="interactive-card">
       <View className="interactive-card-header">
-        <Text>{card.family === 'tool' && tool ? `${label(card.family)} · ${tool}` : label(card.family)}</Text>
-        <Text>{label(card.statusLabel || (card.failed ? 'failed' : card.partial ? 'partial' : 'completed'))}</Text>
+        <Text className="interactive-card-title">
+          {card.family === 'tool' && tool ? `${label(card.family)} · ${tool}` : label(card.family)}
+        </Text>
+        <Text
+          className={`interactive-status-pill ${card.failed ? 'is-danger' : card.partial ? 'is-warning' : 'is-success'}`}
+        >
+          {label(card.statusLabel || (card.failed ? 'failed' : card.partial ? 'partial' : 'completed'))}
+        </Text>
       </View>
       {card.notice ? <Text className="interactive-card-meta">{label(card.notice)}</Text> : null}
       {card.error ? <Text className="interactive-card-error">{card.error}</Text> : null}
@@ -437,6 +443,14 @@ export function ApprovalCards({
     try {
       let location: { latitude: number; longitude: number } | undefined
       if (approved && approval.toolName === 'get_user_location') {
+        if (process.env.TARO_ENV === 'weapp') {
+          Taro.showToast({
+            title: label('locationUnavailable'),
+            icon: 'none',
+            duration: 3000,
+          })
+          return
+        }
         const value = await Taro.getLocation({ type: 'wgs84' })
         location = { latitude: value.latitude, longitude: value.longitude }
       }

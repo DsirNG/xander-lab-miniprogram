@@ -1,17 +1,24 @@
 import { useRef, useState } from 'react'
-import { Text, View } from '@tarojs/components'
-import Taro from '@tarojs/taro'
+import { Image, Text, View } from '@tarojs/components'
 import { FileArtifactIcon } from '@/components/FileArtifactIcon'
 import { Button } from '@/components/ui/Button'
-import { Markdown } from '@/components/Markdown'
 import { t, useLocale } from '@/i18n'
+import {
+  detectArtifactKind,
+  formatByteSize,
+  getFileBaseName,
+  getFileExtension,
+  isDocumentExtension,
+  openArtifactPreview,
+  openOrShareArtifactFile,
+  svgToDataUri,
+  type ArtifactFile,
+  type ArtifactPayload,
+} from '@/utils/artifactPreview'
 import { objectPayload, safeExternalUrl } from '../resultCardModel'
 import './InteractiveCards.scss'
 
-type ArtifactFile = { path: string; content: string; contentType?: string; url?: string }
-type Artifact = { name?: string; summary?: string; format?: string; files: ArtifactFile[] }
-
-export function parseArtifact(message: { kind: string; content: string }): Artifact | null {
+export function parseArtifact(message: { kind: string; content: string }): ArtifactPayload | null {
   if (message.kind !== 'artifact') return null
   const parsed = objectPayload(message.content)
   const value = objectPayload(parsed.artifact || parsed)
@@ -35,53 +42,42 @@ export function parseArtifact(message: { kind: string; content: string }): Artif
     : null
 }
 
-/** Each file keeps its own copy/preview/download controls, including multi-file deliveries. */
-export function ArtifactFiles({ artifact }: { artifact: Artifact }) {
+/** Compact App-style delivery card; tapping opens the full-screen native preview page. */
+export function ArtifactFiles({ artifact }: { artifact: ArtifactPayload }) {
   useLocale()
   const [selected, setSelected] = useState(0)
-  const [preview, setPreview] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
+  const [thumbFailed, setThumbFailed] = useState(false)
   const lock = useRef(false)
   const file = artifact.files[Math.min(selected, artifact.files.length - 1)]
   if (!file) return null
-  const ext = file.path.split('.').pop()?.toLowerCase() || ''
-  const document = ['docx', 'pdf', 'doc', 'xls', 'xlsx', 'ppt', 'pptx'].includes(ext)
+
+  const ext = getFileExtension(file.path)
+  const isDoc = isDocumentExtension(ext)
+  const kind = detectArtifactKind(file)
+  const fileName = getFileBaseName(file.path)
+  const svgThumb = kind === 'svg' && file.content ? svgToDataUri(file.content) : ''
+  const thumbSrc = kind === 'svg' ? svgThumb : kind === 'image' ? file.url || '' : ''
+
+  const metaParts: string[] = []
+  if (ext) metaParts.push(ext.toUpperCase())
+  if (file.content) metaParts.push(formatByteSize(file.content))
+  if (artifact.files.length > 1) {
+    metaParts.push(t('agentCards.fileCount', { count: artifact.files.length }))
+  }
+
+  const openFullPreview = () => {
+    void openArtifactPreview(artifact, selected)
+  }
+
   const open = async () => {
     if (lock.current) return
     lock.current = true
     setBusy(true)
     setError(false)
     try {
-      let path = ''
-      if (file.url) {
-        const downloaded = await Taro.downloadFile({ url: file.url })
-        if (downloaded.statusCode !== 200 || !downloaded.tempFilePath) throw new Error('download')
-        path = downloaded.tempFilePath
-      } else {
-        // A binary extension is never enough to turn text into a valid Office/PDF document.
-        if (document) throw new Error('binary-document-missing')
-        const name = file.path
-          .split('/')
-          .pop()!
-          .replace(/[^\w.\-\u3400-\u9fff]/g, '_')
-        path = `${Taro.env.USER_DATA_PATH}/artifact-${Date.now()}-${name}`
-        const fs = Taro.getFileSystemManager()
-        await new Promise<void>((resolve, reject) =>
-          fs.writeFile({
-            filePath: path,
-            data: file.content,
-            encoding: 'utf8',
-            success: () => resolve(),
-            fail: reject,
-          }),
-        )
-      }
-      if (document)
-        await Taro.openDocument({ filePath: path, fileType: ext as 'pdf' | 'docx', showMenu: true })
-      else if (typeof Taro.shareFileMessage === 'function')
-        await Taro.shareFileMessage({ filePath: path, fileName: file.path.split('/').pop() })
-      else await Taro.setClipboardData({ data: file.content || file.url || '' })
+      await openOrShareArtifactFile(file)
     } catch {
       setError(true)
     } finally {
@@ -89,69 +85,85 @@ export function ArtifactFiles({ artifact }: { artifact: Artifact }) {
       setBusy(false)
     }
   }
+
   return (
-    <View className="interactive-card">
-      <View className="interactive-file-heading">
-        <FileArtifactIcon filename={file.path} format={artifact.format} />
-        <Text className="interactive-card-title interactive-file-name">
-          {artifact.name || file.path}
-        </Text>
+    <View className="interactive-card artifact-delivery-card">
+      <View
+        className="artifact-card-hero"
+        ariaRole="button"
+        ariaLabel={t('agentCards.fullPreview')}
+        onClick={openFullPreview}
+      >
+        <FileArtifactIcon filename={file.path} format={artifact.format} size={46} />
+        <View className="artifact-card-info">
+          <Text className="interactive-card-title interactive-file-name">
+            {artifact.name || fileName}
+          </Text>
+          <Text className="interactive-card-meta">
+            {metaParts.join(' · ') || file.contentType || ext}
+          </Text>
+        </View>
+        <Text className="artifact-card-chevron">›</Text>
       </View>
-      {artifact.summary ? (
-        <Text className="interactive-card-description">{artifact.summary}</Text>
-      ) : null}
-      <View className="interactive-card-actions">
-        {artifact.files.map((item, index) => (
-          <Button
-            size="sm"
-            key={item.path}
-            variant={index === selected ? 'primary' : 'secondary'}
-            disabled={busy}
-            onClick={() => {
-              setSelected(index)
-              setError(false)
-              setPreview(false)
-            }}
-          >
-            <View className="interactive-file-heading">
-              <FileArtifactIcon filename={item.path} format={artifact.format} size={28} />
-              <Text className="interactive-file-name">{item.path}</Text>
-            </View>
-          </Button>
-        ))}
-      </View>
-      <Text className="interactive-card-meta">{file.contentType || ext}</Text>
-      <View className="interactive-card-actions">
-        {file.content ? (
-          <>
-            <Button size="sm" variant="secondary" onClick={() => setPreview(!preview)}>
-              {t('agentCards.preview')}
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => Taro.setClipboardData({ data: file.content })}
-            >
-              {t('agentCards.copy')}
-            </Button>
-          </>
-        ) : null}
-        <Button size="sm" loading={busy} disabled={busy || (document && !file.url)} onClick={open}>
-          {t(document ? 'agentCards.open' : 'agentCards.download')}
-        </Button>
-      </View>
-      {preview ? (
-        <View className="interactive-card-preview">
-          {ext === 'md' ? (
-            <Markdown content={file.content} />
-          ) : (
-            <Text selectable className="interactive-card-description">
-              {file.content}
-            </Text>
-          )}
+
+      {thumbSrc && !thumbFailed ? (
+        <View className="artifact-inline-thumb" onClick={openFullPreview}>
+          <Image
+            className="artifact-inline-thumb-img"
+            src={thumbSrc}
+            mode="aspectFit"
+            onError={() => setThumbFailed(true)}
+          />
         </View>
       ) : null}
-      {error || (document && !file.url) ? (
+
+      {artifact.summary ? (
+        <Text className="interactive-card-description artifact-card-summary">
+          {artifact.summary}
+        </Text>
+      ) : null}
+
+      {artifact.files.length > 1 ? (
+        <View className="interactive-card-actions artifact-pill-row">
+          {artifact.files.map((item, index) => (
+            <Button
+              size="sm"
+              key={item.path}
+              variant={index === selected ? 'primary' : 'secondary'}
+              disabled={busy}
+              onClick={() => {
+                setSelected(index)
+                setError(false)
+                setThumbFailed(false)
+              }}
+            >
+              <View className="interactive-file-heading">
+                <FileArtifactIcon filename={item.path} format={artifact.format} size={20} />
+                <Text className="interactive-file-name">{item.path}</Text>
+              </View>
+            </Button>
+          ))}
+        </View>
+      ) : null}
+
+      <View className="interactive-card-actions">
+        {!isDoc ? (
+          <Button size="sm" variant="primary" onClick={openFullPreview}>
+            {t('agentCards.fullPreview')}
+          </Button>
+        ) : null}
+        <Button
+          size="sm"
+          variant={isDoc ? 'primary' : 'secondary'}
+          loading={busy}
+          disabled={busy || (isDoc && !file.url)}
+          onClick={open}
+        >
+          {t(isDoc ? 'agentCards.open' : 'agentCards.shareFile')}
+        </Button>
+      </View>
+
+      {error || (isDoc && !file.url) ? (
         <Text className="interactive-card-error">{t('agentCards.fileFailed')}</Text>
       ) : null}
     </View>

@@ -16,6 +16,8 @@ const state = vi.hoisted(() => ({
   copy: vi.fn(),
   navigate: vi.fn(),
   request: vi.fn(),
+  toast: vi.fn(),
+  getLocation: vi.fn(),
 }))
 vi.mock('react', async original => {
   const react = await original<typeof import('react')>()
@@ -41,7 +43,7 @@ vi.mock('react', async original => {
     },
   }
 })
-vi.mock('@tarojs/components', () => ({ View: 'div', Text: 'span', Textarea: 'textarea' }))
+vi.mock('@tarojs/components', () => ({ View: 'div', Text: 'span', Textarea: 'textarea', Image: 'img' }))
 vi.mock('@tarojs/taro', () => ({
   default: {
     navigateTo: state.navigate,
@@ -49,6 +51,8 @@ vi.mock('@tarojs/taro', () => ({
     openDocument: state.open,
     shareFileMessage: state.share,
     setClipboardData: state.copy,
+    showToast: state.toast,
+    getLocation: state.getLocation,
     env: { USER_DATA_PATH: '/tmp' },
   },
 }))
@@ -85,7 +89,10 @@ function nodes(tree: any): any[] {
   return [tree, ...nodes(tree.props?.children)]
 }
 function text(value: any): string {
-  return Array.isArray(value) ? value.map(text).join('') : typeof value === 'string' ? value : ''
+  if (Array.isArray(value)) return value.map(text).join('')
+  if (typeof value === 'string' || typeof value === 'number') return String(value)
+  if (value && typeof value === 'object' && 'props' in value) return text(value.props?.children)
+  return ''
 }
 function button(tree: ReactElement | null, key: string) {
   const node = nodes(tree).find(node => node.type === 'button' && text(node.props.children) === key)
@@ -419,3 +426,42 @@ it.each([['ACCEPTED', 'mailAccepted'], ['QUEUED', 'mailQueued'], ['UNKNOWN', 'ma
     expect(visible).not.toContain('agentCards.completed')
   },
 )
+
+it('gracefully degrades get_user_location approvals on weapp without calling wx.getLocation', async () => {
+  const previousEnv = process.env.TARO_ENV
+  process.env.TARO_ENV = 'weapp'
+  try {
+    state.list.mockResolvedValue([
+      {
+        id: 9,
+        conversationId: 7,
+        runVersion: 1,
+        toolName: 'get_user_location',
+        status: 'PENDING',
+      },
+    ])
+    const refresh = vi.fn().mockResolvedValue(undefined)
+    const view = () =>
+      render(() =>
+        ApprovalCards({
+          conversationId: 7,
+          version: 1,
+          status: 'awaiting_approval',
+          onRefresh: refresh,
+        }),
+      )
+    view()
+    state.effects[0]()
+    await vi.waitFor(() => expect(state.values[0]).toHaveLength(1))
+    await button(view(), 'agentCards.location').onClick()
+    expect(state.getLocation).not.toHaveBeenCalled()
+    expect(state.decide).not.toHaveBeenCalled()
+    expect(state.toast).toHaveBeenCalledWith({
+      title: 'agentCards.locationUnavailable',
+      icon: 'none',
+      duration: 3000,
+    })
+  } finally {
+    process.env.TARO_ENV = previousEnv
+  }
+})

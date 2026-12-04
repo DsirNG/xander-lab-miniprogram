@@ -1,6 +1,7 @@
 const mainPages = ['pages/main/index', 'pages/login/index', 'pages/legal/index']
 
 const secondaryRoots = [
+  'pages/artifact-preview',
   'pages/presentation',
   'pages/scan-login',
   'pages/scan-payment',
