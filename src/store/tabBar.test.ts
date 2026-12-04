@@ -20,6 +20,7 @@ describe('tab bar navigation', () => {
     ensureLogin.mockReturnValue(true)
     useTabBarStore.setState({
       active: 'chat',
+      chatEnabled: true,
       refreshVersions: { chat: 0, files: 0, article: 0, user: 0 },
     })
   })
@@ -65,4 +66,12 @@ describe('tab bar navigation', () => {
       })
     }
   }
+
+  it('blocks navigating to chat and falls back to article when chatEnabled is false', () => {
+    useTabBarStore.getState().setChatEnabled(false)
+    expect(useTabBarStore.getState().active).toBe('article')
+    expect(navigateToTab('chat')).toBe(false)
+    expect(useTabBarStore.getState().active).toBe('article')
+    expect(vibrateShort).not.toHaveBeenCalled()
+  })
 })

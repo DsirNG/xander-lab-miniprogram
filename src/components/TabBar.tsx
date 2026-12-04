@@ -2,7 +2,7 @@ import { Text, View, type CommonEventFunction, type ITouchEvent } from '@tarojs/
 import Taro from '@tarojs/taro'
 import { memo, useEffect, useRef, useState } from 'react'
 import { navigateToTab, useTabBarStore } from '@/store/tabBar'
-import { TAB_ITEMS } from '@/utils/tabBarRoute'
+import { getVisibleTabItems } from '@/utils/tabBarRoute'
 import { useLocale } from '@/i18n'
 import { AnimatedIcon } from './AnimatedIcon'
 import './TabBar.scss'
@@ -27,6 +27,10 @@ const TAB_BAR_PADDING = 6
 function TabBarBase() {
   useLocale()
   const active = useTabBarStore(state => state.active)
+  const chatEnabled = useTabBarStore(state => state.chatEnabled)
+  const visibleTabs = getVisibleTabItems(chatEnabled)
+  const tabCount = visibleTabs.length
+  const itemWidthPercent = `${100 / tabCount}%`
   const renderCountRef = useRef(0)
   const boundsRef = useRef<TabBarBounds | null>(null)
   const pressRef = useRef<PressState | null>(null)
@@ -74,13 +78,13 @@ function TabBarBase() {
     const bounds = boundsRef.current
     if (!bounds?.width) return 0
     const ratio = (clientX - bounds.left) / bounds.width
-    const offset = (ratio * TAB_ITEMS.length - 0.5) * 100
-    return Math.max(0, Math.min((TAB_ITEMS.length - 1) * 100, offset))
+    const offset = (ratio * tabCount - 0.5) * 100
+    return Math.max(0, Math.min((tabCount - 1) * 100, offset))
   }
 
   const getIndexFromX = (clientX: number) => {
     const offset = getOffsetFromX(clientX)
-    return Math.max(0, Math.min(TAB_ITEMS.length - 1, Math.floor((offset + 50) / 100)))
+    return Math.max(0, Math.min(tabCount - 1, Math.floor((offset + 50) / 100)))
   }
 
   const getDragDeltaFromX = (clientX: number, press: PressState) => {
@@ -88,7 +92,7 @@ function TabBarBase() {
     const bounds = boundsRef.current
     if (!bounds?.width) return 0
 
-    const cellWidth = bounds.width / TAB_ITEMS.length
+    const cellWidth = bounds.width / tabCount
     const minCenter = cellWidth / 2
     const maxCenter = bounds.width - cellWidth / 2
     const center = Math.max(minCenter, Math.min(maxCenter, clientX - bounds.left))
@@ -147,7 +151,7 @@ function TabBarBase() {
     setTimeout(() => {
       suppressClickRef.current = false
     }, 120)
-    navigateToTab(TAB_ITEMS[index].key, 'medium')
+    navigateToTab(visibleTabs[index].key, 'medium')
   }
 
   const handleTouchEnd: CommonEventFunction = event => {
@@ -173,10 +177,10 @@ function TabBarBase() {
       suppressClickRef.current = false
       return
     }
-    navigateToTab(TAB_ITEMS[index].key)
+    navigateToTab(visibleTabs[index].key)
   }
 
-  const activeIndex = TAB_ITEMS.findIndex(item => item.key === active)
+  const activeIndex = visibleTabs.findIndex(item => item.key === active)
   const safeActiveIndex = Math.max(activeIndex, 0)
 
   console.log('[TabBar] RENDER', {
@@ -213,14 +217,16 @@ function TabBarBase() {
         <View
           className={`pill-position ${isDragging ? 'pill-position--dragging' : ''}`}
           style={{
+            width: itemWidthPercent,
             transform: `translate3d(calc(${safeActiveIndex * 100}% + ${dragOffset ?? 0}px), 0, 0)`,
           }}
         >
           <View className="active-pill" />
         </View>
-        {TAB_ITEMS.map((item, index) => (
+        {visibleTabs.map((item, index) => (
           <View
             className={`tab-item ${active === item.key ? 'active' : ''}`}
+            style={{ width: itemWidthPercent }}
             key={item.key}
             onTouchStart={handleTouchStart(index)}
             onClick={() => handleClick(index)}

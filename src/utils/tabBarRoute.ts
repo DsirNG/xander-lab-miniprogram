@@ -32,3 +32,8 @@ export const TAB_ITEMS = [
 
 export type TabKey = (typeof TAB_ITEMS)[number]['key']
 export type TabItem = (typeof TAB_ITEMS)[number]
+export const DEFAULT_FALLBACK_TAB: TabKey = 'article'
+
+export function getVisibleTabItems(chatEnabled: boolean): readonly TabItem[] {
+  return chatEnabled ? TAB_ITEMS : TAB_ITEMS.filter(item => item.key !== 'chat')
+}

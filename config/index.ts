@@ -11,6 +11,9 @@ export default defineConfig({
   copy: { patterns: [{ from: 'src/theme.json', to: 'dist/theme.json' }, { from: 'src/native', to: 'dist/native' }], options: {} },
   framework: 'react',
   compiler: 'webpack5',
+  env: {
+    TARO_APP_API_ORIGIN: JSON.stringify(process.env.TARO_APP_API_ORIGIN || ''),
+  },
   alias: { '@': path.resolve(process.cwd(), 'src') },
   mini: {
     postcss: { pxtransform: { enable: true }, cssModules: { enable: false } },

@@ -7,9 +7,10 @@ import { ensureLogin } from '@/store/user'
 import { View } from '@tarojs/components'
 import { useDidShow, useLoad } from '@tarojs/taro'
 import { useEffect, useRef, useState } from 'react'
+import { agentApi } from '@/api/agent'
 import { TabBar } from '@/components/TabBar'
 import { useTabBarStore } from '@/store/tabBar'
-import { TAB_ITEMS, type TabKey } from '@/utils/tabBarRoute'
+import { DEFAULT_FALLBACK_TAB, TAB_ITEMS, type TabKey } from '@/utils/tabBarRoute'
 import { ChatPanel } from './panels/ChatPanel'
 import type { ChatDrawerPhase } from '@/features/chat/ChatContent'
 import { ProfilePanel } from './panels/ProfilePanel'
@@ -25,9 +26,11 @@ export default function MainPage() {
   const session = useSessionVersion()
   const signedIn = hasSession()
   const active = useTabBarStore(state => state.active)
+  const chatEnabled = useTabBarStore(state => state.chatEnabled)
   const setActive = useTabBarStore(state => state.setActive)
+  const setChatEnabled = useTabBarStore(state => state.setChatEnabled)
   const refreshVersions = useTabBarStore(state => state.refreshVersions)
-  const [visited, setVisited] = useState<Set<TabKey>>(() => new Set(['chat']))
+  const [visited, setVisited] = useState<Set<TabKey>>(() => new Set([active]))
   const [initialBlogTag, setInitialBlogTag] = useState('')
   const [drawerTravel, setDrawerTravel] = useState(getDrawerTravel)
   const [drawerPhase, setDrawerPhase] = useState<ChatDrawerPhase>('closed')
@@ -42,8 +45,20 @@ export default function MainPage() {
     renderCount: renderCountRef.current,
   })
 
+  const syncAgentConfig = () => {
+    void agentApi
+      .getConfig()
+      .then(config => {
+        setChatEnabled(Boolean(config?.chatEnabled))
+      })
+      .catch(() => {
+        setChatEnabled(false)
+      })
+  }
+
   useEffect(() => {
     console.log('[MainShell] MOUNT')
+    syncAgentConfig()
 
     return () => {
       console.log('[MainShell] UNMOUNT')
@@ -56,6 +71,7 @@ export default function MainPage() {
 
   useDidShow(() => {
     setDrawerTravel(getDrawerTravel())
+    syncAgentConfig()
     pageShowCountRef.current += 1
     const next = pageShowCountRef.current
     console.log('[MainShell] PAGE_SHOW', { count: next })
@@ -74,10 +90,12 @@ export default function MainPage() {
   useLoad(options => {
     const tab = options?.tab
     if (isTabKey(tab)) {
-      if (tab === 'user' && !ensureLogin(() => setActive(tab))) return
-      markVisited(tab)
-      setActive(tab)
-      if (tab === 'article' && options?.tag) setInitialBlogTag(options.tag)
+      const targetTab =
+        tab === 'chat' && !useTabBarStore.getState().chatEnabled ? DEFAULT_FALLBACK_TAB : tab
+      if (targetTab === 'user' && !ensureLogin(() => setActive(targetTab))) return
+      markVisited(targetTab)
+      setActive(targetTab)
+      if (targetTab === 'article' && options?.tag) setInitialBlogTag(options.tag)
     }
   })
 
@@ -87,11 +105,13 @@ export default function MainPage() {
 
   useEffect(() => {
     setDrawerPhase('closed')
-    if (!signedIn && useTabBarStore.getState().active === 'user') setActive('chat')
+    if (!signedIn && useTabBarStore.getState().active === 'user') {
+      setActive(useTabBarStore.getState().chatEnabled ? 'chat' : DEFAULT_FALLBACK_TAB)
+    }
   }, [session, signedIn, setActive])
 
   const drawerClass =
-    active === 'chat' && drawerPhase !== 'closed' ? `is-drawer-${drawerPhase}` : ''
+    chatEnabled && active === 'chat' && drawerPhase !== 'closed' ? `is-drawer-${drawerPhase}` : ''
 
   return (
     <ThemeView
@@ -99,12 +119,14 @@ export default function MainPage() {
       style={{ '--chat-drawer-offset': `${drawerTravel}px` } as CSSProperties}
     >
       <View className="main-shell__content">
-        <ChatPanel
-          key={`chat:${session}`}
-          active={active === 'chat'}
-          refreshVersion={refreshVersions.chat}
-          onDrawerPhaseChange={setDrawerPhase}
-        />
+        {chatEnabled ? (
+          <ChatPanel
+            key={`chat:${session}`}
+            active={active === 'chat'}
+            refreshVersion={refreshVersions.chat}
+            onDrawerPhaseChange={setDrawerPhase}
+          />
+        ) : null}
         {visited.has('files') || active === 'files' ? (
           <FilesPanel
             key={`files:${session}`}
@@ -128,7 +150,7 @@ export default function MainPage() {
           />
         ) : null}
       </View>
-      {(active !== 'chat' || process.env.TARO_ENV !== 'weapp') && (
+      {(!chatEnabled || active !== 'chat' || process.env.TARO_ENV !== 'weapp') && (
         <DrawerMotionView className={`main-shell__navigation ${drawerClass}`}>
           <TabBar />
         </DrawerMotionView>

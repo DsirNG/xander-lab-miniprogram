@@ -41,6 +41,8 @@ for (const page of pages) {
       setBackgroundColor: options => options.success?.({}),
       setNavigationBarColor: options => options.success?.({}),
       setBackgroundTextStyle: options => options.success?.({}),
+      request: options => options.fail?.({ errMsg: 'request:fail offline' }),
+      showToast: options => options?.success?.({}),
     },
     App(config) { app = config },
     Page(config) { registered.push(config) },

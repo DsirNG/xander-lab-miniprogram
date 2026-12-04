@@ -12,7 +12,8 @@ type ApiResult<T> = {
 }
 
 export const API_SERVER_ORIGIN = 'https://api.xiaodongding.dpdns.org'
-export const API_ORIGIN = process.env.TARO_ENV === 'h5' ? '' : API_SERVER_ORIGIN
+export const API_ORIGIN =
+  process.env.TARO_ENV === 'h5' ? process.env.TARO_APP_API_ORIGIN || '' : API_SERVER_ORIGIN
 
 const ACCESS_TOKEN_KEY = 'xander_access_token'
 const REFRESH_TOKEN_KEY = 'xander_refresh_token'
