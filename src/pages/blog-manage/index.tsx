@@ -348,6 +348,7 @@ export default function BlogManage() {
               </Text>
             ) : null}
           </View>
+          {/* 暂不启用小程序新增/发布文章入口
           <View
             className="manage-write-btn"
             hoverClass="manage-write-btn--pressed"
@@ -356,6 +357,7 @@ export default function BlogManage() {
             <Icon name="edit" className="manage-write-icon" />
             <Text className="manage-write-text">{t('ui.writeArticle')}</Text>
           </View>
+          */}
         </View>
 
         <View className="manage-tabs">
@@ -392,6 +394,7 @@ export default function BlogManage() {
           {loadedOnce && !loading && articles.length === 0 ? (
             <View className="empty-state">
               <Text className="empty-title">{t('ui.noArticlesYet')}</Text>
+              {/* 暂不启用小程序新增/发布文章入口
               <Text className="empty-desc">{t('ui.writeYourFirstArticle')}</Text>
               <View
                 className="empty-btn"
@@ -399,6 +402,7 @@ export default function BlogManage() {
               >
                 {t('ui.startWriting')}
               </View>
+              */}
             </View>
           ) : null}
 

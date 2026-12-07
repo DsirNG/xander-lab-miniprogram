@@ -88,9 +88,9 @@ export function ResultCard({
       }
       if (action.kind === 'navigate') {
         const paths: Record<string, string> = {
-          openPost: '/pages/publish/index',
-          openPlan: '/pages/plan-detail/index',
-          // 暂不启用背诵功能
+          // 暂不启用小程序文章发布、内容计划与背诵功能
+          // openPost: '/pages/publish/index',
+          // openPlan: '/pages/plan-detail/index',
           // openKnowledge: '/pages/recitation-practice/index',
         }
         if (action.key === 'openArticle') {

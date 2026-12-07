@@ -122,11 +122,12 @@ export default function NotificationsPage() {
     void loadMore()
   })
 
-  const navigateToPlan = (planId: number) => {
-    Taro.navigateTo({
-      url: `/pages/plan-detail/index?id=${encodeURIComponent(String(planId))}`,
-    }).catch(() => showToast(t('notifications.navigationError')))
-  }
+  // 暂不启用小程序内容计划详情跳转
+  // const navigateToPlan = (planId: number) => {
+  //   Taro.navigateTo({
+  //     url: `/pages/plan-detail/index?id=${encodeURIComponent(String(planId))}`,
+  //   }).catch(() => showToast(t('notifications.navigationError')))
+  // }
 
   const handleItemPress = async (item: NotificationItem) => {
     if (busyId !== null) return
@@ -148,7 +149,7 @@ export default function NotificationsPage() {
       }
     }
 
-    if (item.planId) navigateToPlan(item.planId)
+    // if (item.planId) navigateToPlan(item.planId)
   }
 
   const handleMarkAllRead = async () => {
@@ -248,9 +249,11 @@ export default function NotificationsPage() {
                 {item.message ? <Text className="notification-message">{item.message}</Text> : null}
                 <View className="notification-meta">
                   <Text>{formatNotificationTime(item.createdAt)}</Text>
+                  {/* 暂不启用小程序内容计划详情跳转
                   {item.planId ? (
                     <Text className="notification-plan-link">{t('notifications.openPlan')}</Text>
                   ) : null}
+                  */}
                 </View>
               </View>
             </View>

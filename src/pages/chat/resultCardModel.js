@@ -147,11 +147,12 @@ export function resultCardModel(tool, raw) {
                     : "") ||
                 row.masteryLevel;
             if (!failed && id) {
-                if (family === "posts" && result.action !== "DELETE")
-                    actions.push(action("openPost", id, "navigate"));
+                // 暂不启用小程序文章发布与内容计划详情跳转
+                // if (family === "posts" && result.action !== "DELETE")
+                //     actions.push(action("openPost", id, "navigate"));
                 if (family === "plans") {
-                    if (status !== "DELETED")
-                        actions.push(action("openPlan", id, "navigate"));
+                    // if (status !== "DELETED")
+                    //     actions.push(action("openPlan", id, "navigate"));
                     if (status === "ACTIVE")
                         actions.push(action("pausePlan", id));
                     if (status === "PAUSED")

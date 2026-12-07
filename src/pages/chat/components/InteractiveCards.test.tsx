@@ -324,26 +324,26 @@ it('shows rejected and failed approvals accurately, preserving review arguments 
   ).toBe(false)
 })
 
-it.each([
-  ['query_posts', { posts: [{ id: 12, title: 'Post' }] }, 'openPost', '/pages/publish/index?id=12'],
-  [
-    'query_plans',
-    { plans: [{ id: 13, title: 'Plan', status: 'ACTIVE' }] },
-    'openPlan',
-    '/pages/plan-detail/index?id=13',
-  ],
-  // 暂不启用背诵功能
-  // [
-  //   'query_knowledge',
-  //   { items: [{ id: 14, title: 'Knowledge' }] },
-  //   'openKnowledge',
-  //   '/pages/recitation-practice/index?id=14',
-  // ],
-])('opens the real resource for %s', async (tool, result, action, url) => {
-  const tree = render(() => ResultCard({ tool, result, onPrompt: vi.fn(), disabled: false }))
-  await button(tree, 'agentCards.actions.' + action).onClick()
-  expect(state.navigate).toHaveBeenCalledWith({ url })
-})
+// 暂不启用小程序文章发布、内容计划与背诵跳转路由
+// it.each([
+//   ['query_posts', { posts: [{ id: 12, title: 'Post' }] }, 'openPost', '/pages/publish/index?id=12'],
+//   [
+//     'query_plans',
+//     { plans: [{ id: 13, title: 'Plan', status: 'ACTIVE' }] },
+//     'openPlan',
+//     '/pages/plan-detail/index?id=13',
+//   ],
+//   [
+//     'query_knowledge',
+//     { items: [{ id: 14, title: 'Knowledge' }] },
+//     'openKnowledge',
+//     '/pages/recitation-practice/index?id=14',
+//   ],
+// ])('opens the real resource for %s', async (tool, result, action, url) => {
+//   const tree = render(() => ResultCard({ tool, result, onPrompt: vi.fn(), disabled: false }))
+//   await button(tree, 'agentCards.actions.' + action).onClick()
+//   expect(state.navigate).toHaveBeenCalledWith({ url })
+// })
 
 it('reads generated article content for the requested task and shows it inside the card', async () => {
   state.request.mockResolvedValue({

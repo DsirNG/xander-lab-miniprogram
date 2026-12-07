@@ -193,6 +193,7 @@ export function ProfileContent({ active, refreshVersion = 0 }: ProfileContentPro
         <ProfileMenuRow icon="receipt" label={t('orders.title')} onClick={() => navigateForUser('/pages/orders/index')} />
       </View>
 
+      {/* 暂不启用小程序我的博客与内容计划入口
       <Text className="profile-section-title">{t('preferences.workspaceGroup')}</Text>
       <View className="profile-menu-group">
         <ProfileMenuRow
@@ -205,15 +206,16 @@ export function ProfileContent({ active, refreshVersion = 0 }: ProfileContentPro
           label={t('profile.plans')}
           onClick={() => navigateForUser('/pages/plans/index')}
         />
+      </View>
+      */}
+
+      <Text className="profile-section-title">{t('profile.generalGroup')}</Text>
+      <View className="profile-menu-group">
         <ProfileMenuRow
           icon="bell"
           label={t('profile.notifications')}
           onClick={() => navigateForUser('/pages/notifications/index')}
         />
-      </View>
-
-      <Text className="profile-section-title">{t('profile.generalGroup')}</Text>
-      <View className="profile-menu-group">
         <ProfileMenuRow
           icon="help"
           label={t('profile.help')}
