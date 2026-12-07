@@ -722,7 +722,7 @@ export default {
     codePlaceholder: '请输入 6 位验证码',
     sendCode: '发送验证码',
     bindTitle: '绑定手机号',
-    bindSubtitle: '每个已验证手机号对应唯一主账号，小程序与网页端共用同一账号 ID 与积分资产。',
+    bindSubtitle: '每个已验证手机号对应唯一主账号，用于保障账号安全与积分资产归属。',
     bindAndLogin: '验证并绑定手机号',
     skipBind: '暂不绑定，稍后在账户设置里补绑',
     phoneLogin: '手机号登录',
@@ -740,7 +740,7 @@ export default {
     privacy: '《隐私政策》',
     agreementTitle: '用户协议',
     agreementContent:
-      '请在使用前阅读 DinQor 官网公布的用户协议；继续登录或注册即表示你同意该协议。',
+      '请在使用前阅读用户协议与隐私政策；继续登录或注册即表示你同意相关条款。',
     agree: '知道了',
     privacyUnavailable: '请在小程序内查看隐私政策',
     wxCredentialFailed: '获取微信登录凭证失败',
@@ -932,6 +932,8 @@ export default {
   security: {
     rebindEmail: '换绑邮箱',
     rebindUnavailable: '当前暂不支持更换已绑定的邮箱。',
+    deleteAccount: '账号注销',
+    deleteAccountDesc: '了解注销条件并提交注销申请',
     currentPasswordLabel: '当前密码',
     notBound: '未绑定',
     emailLabel: '绑定邮箱',
@@ -1013,6 +1015,39 @@ export default {
     noExpiring: '暂无待过期积分',
     neverExpires: '永久有效',
     manage: '套餐与积分充值',
+  },
+  help: {
+    title: '使用帮助',
+    subtitle: '常见问题与服务说明',
+    feedbackBtn: '意见反馈',
+    feedbackFallback: '请在微信小程序内提交反馈',
+    q1Title: '会员订阅包含哪些权益？',
+    q1Body:
+      '开通会员后可获得对应方案的积分额度与站内创作权益，支持文章编辑与发布、发布计划管理、素材整理等服务。方案详情、有效期及价格以订阅页展示为准。',
+    q2Title: '积分如何计算与有效期说明？',
+    q2Body:
+      '订阅方案赠送的积分在方案有效期内使用，到期后未使用的周期积分将自动清零；有效订阅用户单独购买的永久积分卡长期有效，系统优先消耗较早到期的积分。',
+    q3Title: '如何申请退款？',
+    q3Body:
+      '可在「我的 → 订单与退款」中查看订单状态。符合条件的订单支持在支付后 7 天内按剩余积分比例申请退款，退款金额按微信虚拟支付规则原路退回。',
+    q4Title: '如何绑定手机号或注销账号？',
+    q4Body:
+      '可在「我的 → 设置 → 账号与安全」中管理邮箱、密码以及提交账号注销申请。注销前请确保无进行中的退款订单，注销后个人数据与剩余权益将无法恢复。',
+  },
+  accountDelete: {
+    title: '账号注销',
+    warningTitle: '注销前请仔细阅读以下须知',
+    rule1: '1. 账号注销为不可逆操作，注销完成后将无法找回账号及历史数据。',
+    rule2: '2. 账号内未使用的会员有效期、周期积分与永久积分将被清空，请提前确认或处理完毕。',
+    rule3: '3. 如当前存在处理中的支付或退款订单，请等待订单完成后再申请注销。',
+    rule4: '4. 提交注销申请后，我们将在 15 个工作日内核验并完成注销处理。',
+    currentAccount: '当前申请注销账号',
+    confirmCheck: '我已阅读并知晓上述注销风险，自愿申请注销当前账号',
+    submitFeedback: '通过微信反馈提交注销申请',
+    copyAccountId: '复制当前账号标识',
+    copied: '已复制账号标识',
+    checkRequired: '请先勾选确认知晓注销风险',
+    feedbackHint: '提交反馈时请粘贴已复制的账号标识，方便我们快速核验处理。',
   },
   update: {
     title: '发现新版本',

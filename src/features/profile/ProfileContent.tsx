@@ -215,6 +215,11 @@ export function ProfileContent({ active, refreshVersion = 0 }: ProfileContentPro
       <Text className="profile-section-title">{t('profile.generalGroup')}</Text>
       <View className="profile-menu-group">
         <ProfileMenuRow
+          icon="help"
+          label={t('profile.help')}
+          onClick={() => navigate('/pages/help/index')}
+        />
+        <ProfileMenuRow
           icon="settings"
           label={t('profile.settings')}
           onClick={() => navigate('/pages/account-settings/index')}

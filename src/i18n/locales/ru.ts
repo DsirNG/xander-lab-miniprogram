@@ -952,6 +952,8 @@ export default {
   security: {
     rebindEmail: 'Change linked email',
     rebindUnavailable: 'Changing a linked email is currently unavailable.',
+    deleteAccount: 'Delete account',
+    deleteAccountDesc: 'Review terms and submit a deletion request',
     currentPasswordLabel: 'Current password',
     notBound: 'Not linked',
     emailLabel: 'Linked email',
@@ -1034,6 +1036,39 @@ export default {
     noExpiring: 'No expiring points',
     neverExpires: 'Never expires',
     manage: 'Plans & point top-ups',
+  },
+  help: {
+    title: 'Help & FAQ',
+    subtitle: 'Common questions and service policies',
+    feedbackBtn: 'Send feedback',
+    feedbackFallback: 'Please submit feedback inside the WeChat Mini Program',
+    q1Title: 'What is included in a membership plan?',
+    q1Body:
+      'Memberships provide plan points and in-app creation features including article editing and publishing, publishing schedules, and media organization. Plan pricing and duration are shown on the Membership page.',
+    q2Title: 'How do points and expiration work?',
+    q2Body:
+      'Points granted by a subscription are valid during the plan period and expire when the period ends. Permanent points cards purchased by active subscribers never expire. Expiring points are spent first.',
+    q3Title: 'How do I request a refund?',
+    q3Body:
+      'Go to Profile → Orders to view your orders. Eligible orders can request a proportional refund based on remaining points within 7 days of payment, processed via WeChat virtual payment rules.',
+    q4Title: 'How do I manage account security or delete my account?',
+    q4Body:
+      'Go to Profile → Settings → Account & Security to manage your email, password, or submit an account deletion request. Ensure no refunds are in progress before deleting your account.',
+  },
+  accountDelete: {
+    title: 'Delete account',
+    warningTitle: 'Please read carefully before proceeding',
+    rule1: '1. Account deletion is permanent and your account data cannot be recovered once completed.',
+    rule2: '2. Remaining membership validity, subscription points, and permanent points will be cleared.',
+    rule3: '3. If you have any pending payment or refund orders, please wait until they are settled.',
+    rule4: '4. Once submitted, your deletion request will be verified and completed within 15 business days.',
+    currentAccount: 'Account to be deleted',
+    confirmCheck: 'I understand the consequences above and voluntarily request account deletion',
+    submitFeedback: 'Submit deletion request via WeChat Feedback',
+    copyAccountId: 'Copy account identifier',
+    copied: 'Account identifier copied',
+    checkRequired: 'Please check the confirmation box first',
+    feedbackHint: 'Please paste your copied account identifier in the feedback form for faster verification.',
   },
   update: {
     title: 'Update Available',

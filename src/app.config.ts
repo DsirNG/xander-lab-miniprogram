@@ -20,6 +20,8 @@ const secondaryRoots = [
   'pages/account-profile-edit',
   'pages/security-center',
   'pages/security-edit',
+  'pages/help',
+  'pages/account-delete',
   'pages/recitation',
   'pages/recitation-practice',
   'pages/recitation-report',

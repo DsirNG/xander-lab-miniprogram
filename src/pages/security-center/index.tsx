@@ -52,6 +52,13 @@ export default function SecurityCenterPage() {
                 onClick={() => open('reset')}
               />
             )}
+            <ListRow
+              leading={<Icon name="shield" />}
+              title={t('security.deleteAccount')}
+              description={<Text>{t('security.deleteAccountDesc')}</Text>}
+              trailing={arrow}
+              onClick={() => void Taro.navigateTo({ url: '/pages/account-delete/index' })}
+            />
           </>
         )}
       </View>

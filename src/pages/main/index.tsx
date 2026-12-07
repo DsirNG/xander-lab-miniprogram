@@ -37,6 +37,8 @@ export default function MainPage() {
   const [pageShowCount, setPageShowCount] = useState(0)
   const pageShowCountRef = useRef(0)
   const renderCountRef = useRef(0)
+  const explicitTabRef = useRef(false)
+  const autoOpenedChatRef = useRef(false)
   renderCountRef.current += 1
 
   console.log('[MainShell] RENDER', {
@@ -49,7 +51,21 @@ export default function MainPage() {
     void agentApi
       .getConfig()
       .then(config => {
-        setChatEnabled(Boolean(config?.miniappChatEnabled))
+        const enabled =
+          process.env.TARO_ENV === 'weapp'
+            ? Boolean(config?.miniappChatEnabled)
+            : Boolean(config?.webChatEnabled ?? config?.chatEnabled)
+        setChatEnabled(enabled)
+        if (
+          enabled &&
+          process.env.TARO_ENV !== 'weapp' &&
+          !explicitTabRef.current &&
+          !autoOpenedChatRef.current &&
+          useTabBarStore.getState().active === DEFAULT_FALLBACK_TAB
+        ) {
+          autoOpenedChatRef.current = true
+          setActive('chat')
+        }
       })
       .catch(() => {
         setChatEnabled(false)
@@ -90,6 +106,7 @@ export default function MainPage() {
   useLoad(options => {
     const tab = options?.tab
     if (isTabKey(tab)) {
+      explicitTabRef.current = true
       const targetTab =
         tab === 'chat' && !useTabBarStore.getState().chatEnabled ? DEFAULT_FALLBACK_TAB : tab
       if (targetTab === 'user' && !ensureLogin(() => setActive(targetTab))) return

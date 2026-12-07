@@ -21,7 +21,9 @@ import {
   type ReplyLanguage,
 } from '@/i18n'
 import { authApi } from '@/api/auth'
+import { useTabBarStore } from '@/store/tabBar'
 import { ensureLogin, useUserStore } from '@/store/user'
+import { DEFAULT_FALLBACK_TAB } from '@/utils/tabBarRoute'
 import './index.scss'
 
 function SettingsRow({
@@ -56,6 +58,7 @@ export default function AccountSettingsPage() {
   const replyLanguage = useReplyLanguage()
   const logout = useUserStore(state => state.logout)
   const user = useUserStore(state => state.user)
+  const chatEnabled = useTabBarStore(state => state.chatEnabled)
   const signedIn = Boolean(user) && authApi.isLoggedIn()
   const navigateProtected = (url: string) => {
     const open = () => {
@@ -97,7 +100,8 @@ export default function AccountSettingsPage() {
     })
     if (result.confirm) {
       void logout()
-      void Taro.reLaunch({ url: '/pages/main/index?tab=chat' })
+      const defaultTab = useTabBarStore.getState().chatEnabled ? 'chat' : DEFAULT_FALLBACK_TAB
+      void Taro.reLaunch({ url: `/pages/main/index?tab=${defaultTab}` })
     }
   }
 
@@ -143,22 +147,34 @@ export default function AccountSettingsPage() {
             description={languageNames[locale as keyof typeof languageNames] || languageNames.zh}
             onClick={() => void chooseLanguage()}
           />
-          <SettingsRow
-            icon="languages"
-            title={t('preferences.replyLanguage')}
-            description={
-              replyLanguage === 'auto' ? t('preferences.replyAuto') : languageNames[replyLanguage]
-            }
-            onClick={() => void chooseLanguage(true)}
-          />
+          {chatEnabled ? (
+            <SettingsRow
+              icon="languages"
+              title={t('preferences.replyLanguage')}
+              description={
+                replyLanguage === 'auto' ? t('preferences.replyAuto') : languageNames[replyLanguage]
+              }
+              onClick={() => void chooseLanguage(true)}
+            />
+          ) : null}
         </View>
 
         <Text className="settings-section-title">{t('preferences.supportGroup')}</Text>
         <View className="settings-list">
           <SettingsRow
+            icon="help"
+            title={t('help.title')}
+            onClick={() => void Taro.navigateTo({ url: '/pages/help/index' })}
+          />
+          <SettingsRow
             icon="article"
             title={t('login.agreementTitle')}
             onClick={() => void Taro.navigateTo({ url: '/pages/legal/index?type=terms' })}
+          />
+          <SettingsRow
+            icon="shield"
+            title={t('login.privacyTitle')}
+            onClick={() => void Taro.navigateTo({ url: '/pages/legal/index?type=privacy' })}
           />
           <SettingsRow icon="info" title={t('settings.about')} description={`v${version}`} />
         </View>
