@@ -2,6 +2,9 @@ import { promptLogin } from '@/utils/loginPrompt'
 import { setupAppUpdateManager } from '@/utils/appUpdate'
 import './app.scss'
 import './components/Skeleton.scss'
+if (process.env.TARO_ENV === 'h5') {
+  require('./styles/h5.scss')
+}
 import Taro from '@tarojs/taro'
 import { useEffect, type ReactNode } from 'react'
 import { useUserStore } from '@/store/user'

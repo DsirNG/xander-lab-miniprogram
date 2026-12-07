@@ -10,6 +10,14 @@ export function ThemeView({ className = '', children, ...props }: ComponentProps
   useDidHide(dismissActionSheet)
   const background = dark ? '#121214' : '#ffffff'
   const syncBackground = () => {
+    if (process.env.TARO_ENV === 'h5' && typeof document !== 'undefined') {
+      document.documentElement.style.backgroundColor = background
+      document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+      if (document.body) document.body.style.backgroundColor = background
+      const themeMeta = document.querySelector('meta[name="theme-color"]')
+      if (themeMeta) themeMeta.setAttribute('content', background)
+      return
+    }
     if (process.env.TARO_ENV !== 'weapp') return
     void Taro.setBackgroundColor?.({
       backgroundColor: background,

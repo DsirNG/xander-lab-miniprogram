@@ -305,7 +305,36 @@ export default function Login() {
       <NavBar title={t('nav.login')} showBack />
       <View className="login-stage">
         <View className="login-stack">
-          <Text className="login-brand">DinQorAI</Text>
+          <Text className="login-brand">DinQor</Text>
+          {!supportsWechatLogin && (mode === 'sms' || mode === 'password') ? (
+            <View className="segmented login-mode-tabs" role="tablist">
+              <View
+                className={`segment login-mode-tab ${mode === 'sms' ? 'active' : ''}`}
+                role="tab"
+                ariaRole="tab"
+                aria-selected={mode === 'sms'}
+                onClick={() => {
+                  if (mode !== 'sms') {
+                    resetSmsFields()
+                    setMode('sms')
+                  }
+                }}
+              >
+                <Text>{t('login.phoneLogin')}</Text>
+              </View>
+              <View
+                className={`segment login-mode-tab ${mode === 'password' ? 'active' : ''}`}
+                role="tab"
+                ariaRole="tab"
+                aria-selected={mode === 'password'}
+                onClick={() => {
+                  if (mode !== 'password') setMode('password')
+                }}
+              >
+                <Text>{t('login.emailLogin')}</Text>
+              </View>
+            </View>
+          ) : null}
           {mode === 'wechat' ? (
             <>
               <Button
@@ -382,11 +411,7 @@ export default function Login() {
                 <Button className="btn btn-ghost login-skip" onClick={() => setMode('wechat')}>
                   {t('login.wechatOneTap')}
                 </Button>
-              ) : (
-                <Button className="btn btn-ghost login-skip" onClick={() => setMode('password')}>
-                  {t('login.emailLogin')}
-                </Button>
-              )}
+              ) : null}
             </View>
           ) : null}
 
@@ -441,7 +466,7 @@ export default function Login() {
               <Button
                 className="btn btn-ghost login-skip"
                 disabled={loading}
-                onClick={() => setMode(supportsWechatLogin ? 'wechat' : 'password')}
+                onClick={() => setMode(supportsWechatLogin ? 'wechat' : 'sms')}
               >
                 {t('login.backToLogin')}
               </Button>
@@ -470,7 +495,7 @@ export default function Login() {
                 disabled={loading}
                 onClick={() => {
                   setConfirmLinkState(null)
-                  setMode(supportsWechatLogin ? 'wechat' : 'password')
+                  setMode(supportsWechatLogin ? 'wechat' : 'sms')
                 }}
               >
                 {t('login.backToLogin')}
@@ -479,29 +504,27 @@ export default function Login() {
           ) : null}
 
           {mode === 'password' && (
-            <>
-              <View className="login-form">
-                <View className="form-item">
-                  <Text className="form-label">{t('login.accountLabel')}</Text>
-                  <Input
-                    className="form-input"
-                    placeholder={t('login.accountPlaceholder')}
-                    value={account}
-                    onInput={e => setAccount(e.detail.value)}
-                  />
-                </View>
-                <View className="form-item">
-                  <Text className="form-label">{t('login.passwordLabel')}</Text>
-                  <Input
-                    className="form-input"
-                    placeholder={t('login.passwordPlaceholder')}
-                    password
-                    value={password}
-                    maxlength={50}
-                    onInput={e => setPassword(e.detail.value)}
-                    onConfirm={handlePasswordLogin}
-                  />
-                </View>
+            <View className="login-form">
+              <View className="form-item">
+                <Text className="form-label">{t('login.accountLabel')}</Text>
+                <Input
+                  className="form-input"
+                  placeholder={t('login.accountPlaceholder')}
+                  value={account}
+                  onInput={e => setAccount(e.detail.value)}
+                />
+              </View>
+              <View className="form-item">
+                <Text className="form-label">{t('login.passwordLabel')}</Text>
+                <Input
+                  className="form-input"
+                  placeholder={t('login.passwordPlaceholder')}
+                  password
+                  value={password}
+                  maxlength={50}
+                  onInput={e => setPassword(e.detail.value)}
+                  onConfirm={handlePasswordLogin}
+                />
               </View>
               <Button
                 className="btn btn-primary login-submit"
@@ -511,12 +534,12 @@ export default function Login() {
               >
                 {t('login.emailLogin')}
               </Button>
-              {supportsWechatLogin && (
+              {supportsWechatLogin ? (
                 <Button className="btn btn-ghost login-skip" onClick={() => setMode('wechat')}>
                   {t('login.wechatOneTap')}
                 </Button>
-              )}
-            </>
+              ) : null}
+            </View>
           )}
           <View className="login-legal">
             <View

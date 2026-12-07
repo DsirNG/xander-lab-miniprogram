@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { renderComponent } from '../../test/render'
 
 const state = vi.hoisted(() => ({
+  env: 'WEAPP',
   values: [] as any[],
   refs: [] as any[],
   cursor: 0,
@@ -47,8 +48,8 @@ vi.mock('react', async importOriginal => {
 })
 vi.mock('@tarojs/taro', () => ({
   default: {
-    getEnv: () => 'WEAPP',
-    ENV_TYPE: { WEAPP: 'WEAPP' },
+    getEnv: () => state.env,
+    ENV_TYPE: { WEAPP: 'WEAPP', WEB: 'WEB' },
     login: state.wx,
     navigateBack: state.navigate,
     reLaunch: state.relaunch,
@@ -116,6 +117,7 @@ const passwordForm = () => {
   render()
 }
 beforeEach(() => {
+  state.env = 'WEAPP'
   state.values = []
   state.refs = []
   state.continuation = null
@@ -217,4 +219,20 @@ it('blocks repeated password submission before the React loading update', async 
   state.actions.get('login.emailLogin')!()
   state.actions.get('login.emailLogin')!()
   expect(state.password).toHaveBeenCalledTimes(1)
+})
+
+it('allows switching back and forth between sms and password modes on H5/App', () => {
+  state.env = 'WEB'
+  let html = render()
+  expect(html).toContain('login.phonePlaceholder')
+  expect(html).toContain('login.phoneLogin')
+  expect(html).toContain('login.emailLogin')
+
+  state.actions.get('segment login-mode-tab ')!()
+  html = render()
+  expect(html).toContain('login.accountPlaceholder')
+
+  state.actions.get('segment login-mode-tab ')!()
+  html = render()
+  expect(html).toContain('login.phonePlaceholder')
 })

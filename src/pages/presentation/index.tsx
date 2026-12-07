@@ -53,7 +53,7 @@ const DEMO_PRESENTATION: Presentation = {
   currentVersion: 2,
   status: 'completed',
   deck: {
-    title: 'DinQorAI 2026 产品路线图',
+    title: 'DinQor 2026 产品路线图',
     palette: { background: '#0B192B', foreground: '#F5F8FC', accent: '#60DDCC' },
     slides: [
       {
@@ -62,7 +62,7 @@ const DEMO_PRESENTATION: Presentation = {
         background: '#0B192B',
         notes: '开场介绍移动端 PPT 预览与画布编辑的核心改进：固定舞台、手势翻页与底部抽屉式属性面板。',
         sources: [
-          { title: 'DinQorAI 移动端设计规范', url: 'https://dinqor.ai/design-system' },
+          { title: 'DinQor 移动端设计规范', url: 'https://dinqor.ai/design-system' },
           { title: 'Taro 小程序手势与性能指南', url: 'https://docs.taro.zone' },
         ],
         elements: [

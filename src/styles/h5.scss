@@ -1,0 +1,211 @@
+/* H5 / Capacitor App component style normalization.
+ * Loaded only when process.env.TARO_ENV === 'h5' so WeChat WXSS stays unaffected.
+ */
+
+html,
+body,
+#app,
+.taro_page {
+  margin: 0;
+  padding: 0;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+taro-view-core,
+taro-text-core,
+taro-image-core,
+taro-input-core,
+taro-textarea-core,
+taro-button-core,
+taro-scroll-view-core {
+  box-sizing: border-box;
+}
+
+/* Textarea: strip native browser gray background, border, and resize handle */
+taro-textarea-core {
+  width: 100%;
+  display: block;
+}
+
+taro-textarea-core .taro-textarea,
+.taro-textarea {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  resize: none;
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+}
+
+taro-textarea-core.form-textarea .taro-textarea {
+  min-height: 126px;
+}
+
+taro-textarea-core .taro-textarea::placeholder,
+.taro-textarea::placeholder {
+  color: var(--color-ink-muted);
+  opacity: 1;
+}
+
+taro-textarea-core.chat-composer-input .taro-textarea::placeholder {
+  color: var(--chat-ink-disabled);
+  opacity: 1;
+}
+
+/* Input: keep inner native input transparent and aligned inside Taro host */
+taro-input-core.form-input {
+  display: flex;
+  align-items: center;
+}
+
+taro-input-core .weui-input,
+.weui-input {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+}
+
+taro-input-core .weui-input::placeholder,
+.weui-input::placeholder {
+  color: var(--color-ink-muted);
+  opacity: 1;
+}
+
+/* Button: override Taro H5 default WeUI button styles so theme tokens & variants take effect */
+taro-button-core {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+taro-button-core + taro-button-core {
+  margin-top: 0;
+}
+
+taro-button-core::after,
+taro-button-core:after {
+  display: none;
+  border: 0;
+}
+
+taro-button-core[type='default'],
+taro-button-core[type='default']:not([disabled]):visited {
+  background: transparent;
+  color: inherit;
+}
+
+taro-button-core.btn,
+taro-button-core.ui-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-pill);
+}
+
+taro-button-core.form-code-btn,
+taro-button-core.btn-sm,
+taro-button-core.ui-button:not(.ui-button--block) {
+  width: auto;
+}
+
+taro-button-core.btn.btn-primary,
+taro-button-core.btn.btn-primary[type='default'],
+taro-button-core.ui-button.ui-button--primary,
+taro-button-core.ui-button.ui-button--primary[type='default'] {
+  background: var(--color-ink);
+  color: var(--color-on-accent);
+}
+
+taro-button-core.btn.btn-ghost,
+taro-button-core.btn.btn-ghost[type='default'],
+taro-button-core.btn.btn-outline,
+taro-button-core.btn.btn-outline[type='default'],
+taro-button-core.ui-button.ui-button--secondary,
+taro-button-core.ui-button.ui-button--secondary[type='default'] {
+  background: var(--color-surface-muted);
+  color: var(--color-ink);
+}
+
+taro-button-core.ui-button.ui-button--ghost,
+taro-button-core.ui-button.ui-button--ghost[type='default'] {
+  background: transparent;
+  color: var(--color-ink-secondary);
+}
+
+taro-button-core.btn.btn-danger,
+taro-button-core.btn.btn-danger[type='default'],
+taro-button-core.ui-button.ui-button--danger,
+taro-button-core.ui-button.ui-button--danger[type='default'] {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+taro-button-core.app-action-sheet-option,
+taro-button-core.app-action-sheet-option[type='default'] {
+  background: transparent;
+  color: var(--color-ink);
+}
+
+taro-button-core.btn[disabled],
+taro-button-core.btn[disabled][type='default'],
+taro-button-core.ui-button[disabled],
+taro-button-core.ui-button[disabled][type='default'] {
+  background: var(--color-surface-pressed);
+  color: var(--color-ink-secondary);
+  opacity: 0.72;
+}
+
+taro-button-core.btn:not([disabled]):active,
+taro-button-core.btn[type='default']:not([disabled]):active,
+taro-button-core.ui-button:not([disabled]):active,
+taro-button-core.ui-button[type='default']:not([disabled]):active {
+  opacity: 0.84;
+  transform: scale(var(--scale-press));
+}
+
+taro-button-core.btn.btn-primary:not([disabled]):active,
+taro-button-core.ui-button.ui-button--primary:not([disabled]):active {
+  background: var(--color-ink);
+  color: var(--color-on-accent);
+}
+
+taro-button-core.btn.btn-ghost:not([disabled]):active,
+taro-button-core.btn.btn-outline:not([disabled]):active,
+taro-button-core.ui-button.ui-button--secondary:not([disabled]):active {
+  background: var(--color-surface-hover);
+  color: var(--color-ink);
+}
+
+taro-button-core.app-action-sheet-option:not([disabled]):active {
+  background: var(--color-surface-hover);
+  color: var(--color-ink);
+}

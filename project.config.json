@@ -1,7 +1,7 @@
 {
   "miniprogramRoot": "dist/",
   "projectname": "dinqorai-miniprogram",
-  "description": "DinQorAI 小程序",
+  "description": "DinQor 小程序",
   "appid": "wx63b2e6732ff75cc8",
   "setting": {
     "urlCheck": false,

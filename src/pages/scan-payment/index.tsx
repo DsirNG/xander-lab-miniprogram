@@ -98,7 +98,7 @@ export default function ScanPayment() {
     <ThemeView className="scan-payment-page">
       <NavBar title={t('scanPayment.title')} showBack />
       <View className="scan-payment-body">
-        <Text className="scan-payment-brand">DinQorAI</Text>
+        <Text className="scan-payment-brand">DinQor</Text>
         <Text className="scan-payment-hint">{t('scanPayment.accountHint')}</Text>
 
         {loading ? (

@@ -172,7 +172,7 @@ export default function ScanLogin() {
     <ThemeView className="scan-login-page">
       <NavBar title={t('login.qrTitle')} showBack onBack={exit} />
       <View className="scan-login-card">
-        <Text className="scan-login-brand">DinQorAI</Text>
+        <Text className="scan-login-brand">DinQor</Text>
         <Text className="scan-login-title">{t('login.qrTitle')}</Text>
         <Text className="scan-login-desc">{t('login.qrDescription')}</Text>
         {checking ? (

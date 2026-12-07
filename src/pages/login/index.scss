@@ -18,6 +18,14 @@
   margin: 0 0 var(--space-2);
 }
 
+.login-mode-tabs {
+  margin-bottom: 0;
+}
+
+.login-mode-tab {
+  min-height: 36px;
+}
+
 .login-stack .login-divider,
 .login-stack .login-form,
 .login-stack > .login-submit,
