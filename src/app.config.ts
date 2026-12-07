@@ -22,10 +22,11 @@ const secondaryRoots = [
   'pages/security-edit',
   'pages/help',
   'pages/account-delete',
-  'pages/recitation',
-  'pages/recitation-practice',
-  'pages/recitation-report',
-  'pages/recitation-history',
+  // 暂不启用背诵功能（避免触发微信 Record 录音隐私接口检测）
+  // 'pages/recitation',
+  // 'pages/recitation-practice',
+  // 'pages/recitation-report',
+  // 'pages/recitation-history',
 ]
 
 const isWeapp = process.env.TARO_ENV === 'weapp'

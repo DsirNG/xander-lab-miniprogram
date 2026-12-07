@@ -90,7 +90,8 @@ export function ResultCard({
         const paths: Record<string, string> = {
           openPost: '/pages/publish/index',
           openPlan: '/pages/plan-detail/index',
-          openKnowledge: '/pages/recitation-practice/index',
+          // 暂不启用背诵功能
+          // openKnowledge: '/pages/recitation-practice/index',
         }
         if (action.key === 'openArticle') {
           const response = await request<{

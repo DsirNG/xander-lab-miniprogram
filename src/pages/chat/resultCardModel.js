@@ -177,7 +177,8 @@ export function resultCardModel(tool, raw) {
                         actions.push(action("deleteReminder", id));
                 }
                 if (family === "knowledge") {
-                    actions.push(action("openKnowledge", id, "navigate"));
+                    // 暂不启用背诵功能
+                    // actions.push(action("openKnowledge", id, "navigate"));
                     actions.push(action("quizKnowledge", id));
                 }
             }

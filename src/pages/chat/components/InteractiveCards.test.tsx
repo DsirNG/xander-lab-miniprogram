@@ -332,12 +332,13 @@ it.each([
     'openPlan',
     '/pages/plan-detail/index?id=13',
   ],
-  [
-    'query_knowledge',
-    { items: [{ id: 14, title: 'Knowledge' }] },
-    'openKnowledge',
-    '/pages/recitation-practice/index?id=14',
-  ],
+  // 暂不启用背诵功能
+  // [
+  //   'query_knowledge',
+  //   { items: [{ id: 14, title: 'Knowledge' }] },
+  //   'openKnowledge',
+  //   '/pages/recitation-practice/index?id=14',
+  // ],
 ])('opens the real resource for %s', async (tool, result, action, url) => {
   const tree = render(() => ResultCard({ tool, result, onPrompt: vi.fn(), disabled: false }))
   await button(tree, 'agentCards.actions.' + action).onClick()
