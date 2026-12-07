@@ -950,6 +950,8 @@ export default {
   security: {
     rebindEmail: 'Change linked email',
     rebindUnavailable: 'Changing a linked email is currently unavailable.',
+    phoneLabel: 'Linked phone',
+    bound: 'Linked',
     deleteAccount: 'Delete account',
     deleteAccountDesc: 'Review terms and submit a deletion request',
     currentPasswordLabel: 'Current password',

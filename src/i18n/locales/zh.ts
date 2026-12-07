@@ -932,6 +932,8 @@ export default {
   security: {
     rebindEmail: '换绑邮箱',
     rebindUnavailable: '当前暂不支持更换已绑定的邮箱。',
+    phoneLabel: '绑定手机号',
+    bound: '已绑定',
     deleteAccount: '账号注销',
     deleteAccountDesc: '了解注销条件并提交注销申请',
     currentPasswordLabel: '当前密码',

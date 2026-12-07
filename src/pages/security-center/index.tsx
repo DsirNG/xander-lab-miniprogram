@@ -32,6 +32,16 @@ export default function SecurityCenterPage() {
         ) : (
           <>
             <ListRow
+              leading={<Icon name="shield" />}
+              title={t('security.phoneLabel')}
+              description={
+                <Text>
+                  {user.phoneMasked ||
+                    (user.phoneBound ? t('security.bound') : t('security.notBound'))}
+                </Text>
+              }
+            />
+            <ListRow
               leading={<Icon name="mail" />}
               title={t('security.emailLabel')}
               description={<Text>{user.email || t('security.notBound')}</Text>}
@@ -53,7 +63,7 @@ export default function SecurityCenterPage() {
               />
             )}
             <ListRow
-              leading={<Icon name="shield" />}
+              leading={<Icon name="trash" />}
               title={t('security.deleteAccount')}
               description={<Text>{t('security.deleteAccountDesc')}</Text>}
               trailing={arrow}
