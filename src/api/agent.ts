@@ -53,7 +53,11 @@ export type AgentApproval = { id: number; conversationId: number; runVersion: nu
 /** 新消息直接读取 SSE；恢复已有轮次时用 WebSocket 重放持久化事件。 */
 
 export const agentApi = {
-  getConfig: () => request<{ chatEnabled: boolean }>('/api/agent/config', { method: 'GET', anonymous: true }),
+  getConfig: () =>
+    request<{ chatEnabled: boolean; webChatEnabled?: boolean; miniappChatEnabled?: boolean }>(
+      '/api/agent/config',
+      { method: 'GET', anonymous: true },
+    ),
   listApprovals: (id: number) => request<AgentApproval[]>(`/api/agent/conversations/${id}/approvals`),
   decideApproval: (id: number, approvalId: number, approved: boolean, location?: { latitude: number; longitude: number }) =>
     request<AgentApproval>(`/api/agent/conversations/${id}/approvals/${approvalId}/decision`, { method: 'POST', data: { approved, location } }),

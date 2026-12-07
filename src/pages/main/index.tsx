@@ -49,7 +49,7 @@ export default function MainPage() {
     void agentApi
       .getConfig()
       .then(config => {
-        setChatEnabled(Boolean(config?.chatEnabled))
+        setChatEnabled(Boolean(config?.miniappChatEnabled))
       })
       .catch(() => {
         setChatEnabled(false)
