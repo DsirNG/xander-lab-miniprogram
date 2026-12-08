@@ -2,9 +2,7 @@ import { FilingNotice } from '@/components/FilingNotice'
 import { showThemedActionSheet } from '@/utils/actionSheet'
 import { setThemeMode, themeModes, useThemeMode } from '@/hooks/useDarkMode'
 import { ThemeView } from '@/components/ThemeView'
-import pkg from '../../../package.json'
-
-const { version } = pkg
+import { getDisplayAppVersion } from '@/utils/appVersion'
 import { Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { Icon } from '@/components/Icon'
@@ -176,7 +174,7 @@ export default function AccountSettingsPage() {
             title={t('login.privacyTitle')}
             onClick={() => void Taro.navigateTo({ url: '/pages/legal/index?type=privacy' })}
           />
-          <SettingsRow icon="info" title={t('settings.about')} description={`v${version}`} />
+          <SettingsRow icon="info" title={t('settings.about')} description={getDisplayAppVersion()} />
         </View>
         {signedIn ? (
           <Button variant="ghost" block className="settings-signout" onClick={signOut}>

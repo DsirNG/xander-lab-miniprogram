@@ -56,16 +56,19 @@ async function main() {
     }
     maskSecret(job.privateKey)
 
+    const pkgVersion =
+      JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')).version || '1.0.0'
     const action = job.action || process.env.MP_ACTION || 'preview'
-    const version = job.version || process.env.MP_VERSION || '1.0.0'
+    const version = job.version || process.env.MP_VERSION || pkgVersion
     const desc = job.description || process.env.MP_DESC || 'DinQorAI Cloud Release'
     const robot = Number(job.robot || process.env.MP_ROBOT || 1)
 
-    console.log(`[ci-release] Building WeChat Mini Program (action=${action}, robot=${robot})...`)
+    console.log(`[ci-release] Building WeChat Mini Program (action=${action}, version=${version}, robot=${robot})...`)
     execFileSync('pnpm', ['run', 'build:weapp'], {
       cwd: rootDir,
       stdio: 'inherit',
       shell: process.platform === 'win32',
+      env: { ...process.env, TARO_APP_VERSION: version },
     })
     execFileSync('node', ['scripts/fix-weapp-ci-deps.mjs'], {
       cwd: rootDir,

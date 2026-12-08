@@ -13,6 +13,9 @@ export default defineConfig({
   compiler: 'webpack5',
   env: {
     TARO_APP_API_ORIGIN: JSON.stringify(process.env.TARO_APP_API_ORIGIN || ''),
+    TARO_APP_VERSION: JSON.stringify(
+      process.env.TARO_APP_VERSION || process.env.MP_VERSION || process.env.WX_VERSION || '',
+    ),
   },
   alias: { '@': path.resolve(process.cwd(), 'src') },
   mini: {

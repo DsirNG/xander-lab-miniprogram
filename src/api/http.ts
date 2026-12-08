@@ -57,6 +57,7 @@ export class ApiError extends Error {
 type RequestOptions = Omit<Taro.request.Option, 'url' | 'success' | 'fail'> & {
   _retried?: boolean
   anonymous?: boolean
+  optionalAuth?: boolean
 }
 
 /** 无感刷新：并发 401 只触发一次刷新，成功后返回是否可重试原请求 */
@@ -153,7 +154,7 @@ export function request<T>(path: string, options: RequestOptions = {}): Promise<
 }
 
 async function executeRequest<T>(path: string, options: RequestOptions, trace: RequestTrace): Promise<T> {
-  const { _retried, anonymous = false, ...requestOptions } = options
+  const { _retried, anonymous = false, optionalAuth = false, ...requestOptions } = options
   const send = (accessToken: string) => {
     logOutgoingRequest(options.method || 'GET', path)
     const headers = { ...options.header }
@@ -175,7 +176,12 @@ async function executeRequest<T>(path: string, options: RequestOptions, trace: R
       },
     }))
   }
-  const response = anonymous ? await send('') : await authenticatedRequest(send, _retried, path === '/api/auth/logout')
+  // optionalAuth attaches the stored token when signed in without triggering 401 logout or sign-in prompts.
+  const response = anonymous
+    ? await send('')
+    : optionalAuth
+      ? await send(tokenStorage.getAccessToken())
+      : await authenticatedRequest(send, _retried, path === '/api/auth/logout')
 
   if (response.statusCode < 200 || response.statusCode >= 300) {
     throw new ApiError(

@@ -74,12 +74,15 @@ export default function MainPage() {
 
   useEffect(() => {
     console.log('[MainShell] MOUNT')
-    syncAgentConfig()
 
     return () => {
       console.log('[MainShell] UNMOUNT')
     }
   }, [])
+
+  useEffect(() => {
+    syncAgentConfig()
+  }, [session])
 
   useEffect(() => {
     console.log('[MainShell] ACTIVE_CHANGE', { active })

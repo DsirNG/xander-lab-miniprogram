@@ -54,10 +54,13 @@ export type AgentApproval = { id: number; conversationId: number; runVersion: nu
 
 export const agentApi = {
   getConfig: () =>
-    request<{ chatEnabled: boolean; webChatEnabled?: boolean; miniappChatEnabled?: boolean }>(
-      '/api/agent/config',
-      { method: 'GET', anonymous: true },
-    ),
+    request<{
+      chatEnabled: boolean
+      webChatEnabled?: boolean
+      miniappChatEnabled?: boolean
+      miniappChatAdminEnabled?: boolean
+      userMiniappChatEnabled?: boolean
+    }>('/api/agent/config', { method: 'GET', optionalAuth: true }),
   listApprovals: (id: number) => request<AgentApproval[]>(`/api/agent/conversations/${id}/approvals`),
   decideApproval: (id: number, approvalId: number, approved: boolean, location?: { latitude: number; longitude: number }) =>
     request<AgentApproval>(`/api/agent/conversations/${id}/approvals/${approvalId}/decision`, { method: 'POST', data: { approved, location } }),
