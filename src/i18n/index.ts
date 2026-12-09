@@ -6,6 +6,7 @@ import ja from './locales/ja'
 import ru from './locales/ru'
 import vi from './locales/vi'
 import zh from './locales/zh'
+import { appOverrides } from './appOverrides'
 
 type TranslationTree<T> = {
   [Key in keyof T]: T[Key] extends string ? string : TranslationTree<T[Key]>
@@ -110,6 +111,11 @@ export function setLocale(locale: Locale) {
 }
 
 function readMessage(locale: Locale, key: string): string | undefined {
+  if (process.env.TARO_ENV === 'h5') {
+    const appLang = locale === 'en' ? 'en' : 'zh'
+    const override = appOverrides[appLang]?.[key]
+    if (override) return override
+  }
   let value: unknown = messages[locale]
   for (const segment of key.split('.')) {
     if (!value || typeof value !== 'object') return undefined

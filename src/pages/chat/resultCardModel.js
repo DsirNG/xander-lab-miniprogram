@@ -12,8 +12,10 @@ export const CARD_TOOLS = {
     transcribe_music: "music",
     blog_generate: "article",
     query_posts: "posts",
+    get_blog_post: "posts",
     query_unsynced_posts: "posts",
     create_blog_draft: "posts",
+    update_blog_draft: "posts",
     publish_post: "publication",
     query_plan_series: "series",
     create_plan_series: "series",
@@ -122,7 +124,7 @@ export function resultCardModel(tool, raw) {
               ? [result.series]
               : [];
     if (!Array.isArray(values))
-        values = [result.email || result.draft || result.plan || result.reminder || result];
+        values = [result.email || result.draft || result.post || result.plan || result.reminder || result];
     const rows = values
         .filter((value) => value && typeof value === "object")
         .map((value) => {

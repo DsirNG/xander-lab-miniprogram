@@ -3,15 +3,21 @@ import { Skeleton } from '@/components/Skeleton'
 import { ScrollView, Swiper, SwiperItem, Text, View } from '@tarojs/components'
 import { Icon } from '@/components/Icon'
 import Taro, { useDidShow } from '@tarojs/taro'
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { paymentHandoffApi } from '@/api/paymentHandoff'
 import { virtualPayApi, type VirtualPayProduct } from '@/api/virtualPay'
+import { AppWechatPayModal, type AppWechatPaySession } from '@/components/AppWechatPayModal'
 import { NavBar } from '@/components/NavBar'
 import { Button } from '@/components/ui/Button'
 import { t, useLocale } from '@/i18n'
 import { ensureLogin, useUserStore } from '@/store/user'
 import { activeTier, canBuyTier } from './policy'
 import { PointsCards } from './PointsCards'
-import { ensureRuntime, requestVirtualPayment, confirmDelivered } from '@/utils/virtualPayment'
+import {
+  confirmDelivered,
+  ensureRuntime,
+  requestVirtualPayment,
+} from '@/utils/virtualPayment'
 import './index.scss'
 
 export default function SubscriptionPage() {
@@ -24,8 +30,15 @@ export default function SubscriptionPage() {
   const [loading, setLoading] = useState(true)
   const [buying, setBuying] = useState('')
   const [confirming, setConfirming] = useState(false)
+  const [paySession, setPaySession] = useState<AppWechatPaySession | null>(null)
   const loadingRef = useRef(false)
   const purchaseBusy = useRef(false)
+
+  const handleHandoffDelivered = useCallback(() => {
+    setPaySession(null)
+    void useUserStore.getState().refresh()
+    Taro.showToast({ title: t('subscription.success'), icon: 'success' })
+  }, [])
 
   useDidShow(() => {
     if (!ensureLogin() || loadingRef.current) return
@@ -51,7 +64,32 @@ export default function SubscriptionPage() {
   })
 
   const buy = async (product: VirtualPayProduct, count = 1) => {
-    if (purchaseBusy.current || !ensureRuntime()) return
+    if (purchaseBusy.current) return
+    if (process.env.TARO_ENV === 'h5') {
+      purchaseBusy.current = true
+      setBuying(product.productId)
+      try {
+        const handoff = await paymentHandoffApi.createQr(product.productId, count)
+        const price = ((product.goodsPrice * count) / 100).toFixed(2)
+        const label = product.kind === 'points' ? `${product.points ?? 0} ${t('profile.points')}` : product.tier
+        setPaySession({
+          title: `${label} · ¥${price}`,
+          qrCode: handoff.qrCode,
+          ticket: handoff.ticket,
+          expiresAt: handoff.expiresAt,
+        })
+      } catch (error) {
+        Taro.showToast({
+          title: error instanceof Error ? error.message : t('subscription.failed'),
+          icon: 'none',
+        })
+      } finally {
+        setBuying('')
+        purchaseBusy.current = false
+      }
+      return
+    }
+    if (!ensureRuntime()) return
     purchaseBusy.current = true
     setBuying(product.productId)
     try {
@@ -234,6 +272,13 @@ export default function SubscriptionPage() {
       </View>
       </View>
       </ScrollView>
+      {process.env.TARO_ENV === 'h5' ? (
+        <AppWechatPayModal
+          session={paySession}
+          onClose={() => setPaySession(null)}
+          onDelivered={handleHandoffDelivered}
+        />
+      ) : null}
     </ThemeView>
   )
 }

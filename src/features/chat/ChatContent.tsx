@@ -982,20 +982,54 @@ export function ChatContent({
     }
     try {
       const action = await showThemedActionSheet({
-        itemList: [t('chat.chooseImage'), t('chat.chooseFile')],
+        itemList: [t('chat.takePhoto'), t('chat.chooseImage'), t('chat.chooseFile')],
       })
       let selected: Array<{ path: string; size: number; name?: string; type?: string }> = []
-      if (action.tapIndex === 0) {
+      if (action.tapIndex === 0 || action.tapIndex === 1) {
+        const isCamera = action.tapIndex === 0
         const result = await Taro.chooseImage({
-          count: remaining,
+          count: isCamera ? 1 : remaining,
           sizeType: ['compressed', 'original'],
+          sourceType: [isCamera ? 'camera' : 'album'],
         })
         selected = result.tempFiles.map((file, idx) => ({
           path: file.path,
           size: file.size,
-          name: `image_${Date.now()}_${idx + 1}.jpg`,
+          name: `${isCamera ? 'photo' : 'image'}_${Date.now()}_${idx + 1}.jpg`,
           type: 'image/jpeg',
         }))
+      } else if (process.env.TARO_ENV === 'h5' && typeof document !== 'undefined') {
+        selected = await new Promise<
+          Array<{ path: string; size: number; name?: string; type?: string }>
+        >(resolve => {
+          const input = document.createElement('input')
+          input.type = 'file'
+          if (remaining > 1) input.multiple = true
+          input.style.cssText = 'position:fixed;top:-4000px;left:-3000px;opacity:0;'
+          let settled = false
+          const finish = (
+            items: Array<{ path: string; size: number; name?: string; type?: string }>,
+          ) => {
+            if (settled) return
+            settled = true
+            input.remove()
+            resolve(items)
+          }
+          input.onchange = () => {
+            const files = Array.from(input.files || []).slice(0, remaining)
+            finish(
+              files.map(file => ({
+                path: URL.createObjectURL(file),
+                size: file.size,
+                name: file.name,
+                type: file.type || 'application/octet-stream',
+              })),
+            )
+          }
+          input.oncancel = () => finish([])
+          document.body.appendChild(input)
+          input.click()
+        })
       } else {
         const result = await Taro.chooseMessageFile({ count: remaining, type: 'file' })
         selected = result.tempFiles.map(file => ({

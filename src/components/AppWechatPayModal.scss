@@ -1,0 +1,107 @@
+.app-pay-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.app-pay-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--color-overlay);
+}
+
+.app-pay-modal__card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 340px;
+  padding: 24px 20px 20px;
+  border-radius: 20px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-floating);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.app-pay-modal__header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.app-pay-modal__title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.app-pay-modal__close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ink-muted);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.app-pay-modal__summary {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-ink-secondary);
+  text-align: center;
+}
+
+.app-pay-modal__qr-frame {
+  width: 216px;
+  height: 216px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.app-pay-modal__qr {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.app-pay-modal__hint {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+
+.app-pay-modal__timer {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-secondary);
+}
+
+.app-pay-modal__timer.is-expired {
+  color: var(--color-danger);
+}
+
+.app-pay-modal__actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}

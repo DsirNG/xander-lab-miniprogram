@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ScrollView, Text, View } from '@tarojs/components'
 import Taro, { useDidShow, useDidHide } from '@tarojs/taro'
+import { paymentHandoffApi } from '@/api/paymentHandoff'
 import { virtualPayApi, type VirtualPayOrder } from '@/api/virtualPay'
+import { AppWechatPayModal, type AppWechatPaySession } from '@/components/AppWechatPayModal'
 import { NavBar } from '@/components/NavBar'
 import { ThemeView } from '@/components/ThemeView'
 import { SkeletonBlock } from '@/components/Skeleton'
@@ -11,7 +13,11 @@ import { ensureLogin } from '@/store/user'
 import { t, useLocale } from '@/i18n'
 import { formatDateTime } from '@/utils/format'
 import { getSessionVersion, useSessionVersion } from '@/utils/privateCache'
-import { ensureRuntime, requestVirtualPayment, confirmDelivered } from '@/utils/virtualPayment'
+import {
+  confirmDelivered,
+  ensureRuntime,
+  requestVirtualPayment,
+} from '@/utils/virtualPayment'
 import { useUserStore } from '@/store/user'
 import { orderState, paymentCountdown } from './status'
 import './index.scss'
@@ -27,6 +33,7 @@ function OrderContent({ session }: { session: number }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [busy, setBusy] = useState('')
+  const [paySession, setPaySession] = useState<AppWechatPaySession | null>(null)
   const [now, setNow] = useState(Date.now())
   const clockOffset = useRef(0)
   const visible = useRef(false)
@@ -112,8 +119,35 @@ function OrderContent({ session }: { session: number }) {
     const sync = setInterval(() => { void syncStatuses() }, 15000)
     return () => { visible.current = false; clearInterval(tick); clearInterval(sync) }
   }, [])
+  const handleHandoffDelivered = useCallback(() => {
+    setPaySession(null)
+    void useUserStore.getState().refresh()
+    void load()
+    void Taro.showToast({ title: t('subscription.success'), icon: 'success' })
+  }, [])
+
   async function pay(order: VirtualPayOrder) {
-    if (actionRef.current || !current() || !ensureLogin() || !ensureRuntime()) return
+    if (actionRef.current || !current() || !ensureLogin()) return
+    if (process.env.TARO_ENV === 'h5') {
+      actionRef.current = true
+      setBusy(order.outTradeNo)
+      try {
+        const handoff = await paymentHandoffApi.createQr(order.productId, order.quantity, order.outTradeNo)
+        setPaySession({
+          title: `${order.productName || order.productId} · ¥${(order.amountFen / 100).toFixed(2)}`,
+          qrCode: handoff.qrCode,
+          ticket: handoff.ticket,
+          expiresAt: handoff.expiresAt,
+        })
+      } catch (error) {
+        notify(error)
+      } finally {
+        actionRef.current = false
+        if (current()) setBusy('')
+      }
+      return
+    }
+    if (!ensureRuntime()) return
     actionRef.current = true
     setBusy(order.outTradeNo)
     try {
@@ -289,6 +323,13 @@ function OrderContent({ session }: { session: number }) {
         <Text className="orders-policy">{t('orders.paymentRule')}</Text>
         <Text className="orders-policy">{t('orders.rule')}</Text>
       </View>
+      {process.env.TARO_ENV === 'h5' ? (
+        <AppWechatPayModal
+          session={paySession}
+          onClose={() => setPaySession(null)}
+          onDelivered={handleHandoffDelivered}
+        />
+      ) : null}
     </ThemeView>
   )
 }

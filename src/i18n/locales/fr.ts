@@ -670,6 +670,7 @@ export default {
     generatingImageBatch:
       'Génération de l’image {{current}} sur {{total}} ({{completed}} terminées)…',
     batchImageFailed: 'Échec de génération de l’image {{index}}',
+    takePhoto: 'Prendre une photo',
     chooseImage: 'Importer une image',
     chooseFile: 'Importer un fichier',
     attachmentLimit: '5 pièces jointes maximum',
@@ -847,6 +848,7 @@ export default {
     loadFailed: 'Impossible de charger les offres',
     notConfigured: 'Le paiement est indisponible',
     wechatOnly: 'Achetez dans la dernière version de WeChat',
+    openingWechat: 'Ouverture de WeChat pour le paiement…',
     updateWechat: 'Mettez WeChat à jour vers 8.0.68 ou ultérieure',
     loginFailed: 'Échec de la vérification WeChat',
     confirming: 'Confirmation du paiement',

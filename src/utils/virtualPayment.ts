@@ -1,4 +1,5 @@
 import Taro from '@tarojs/taro'
+import { paymentHandoffApi } from '@/api/paymentHandoff'
 import { virtualPayApi, type VirtualPayData } from '@/api/virtualPay'
 import { t } from '@/i18n'
 
@@ -57,4 +58,32 @@ export const confirmDelivered = async (outTradeNo: string) => {
     }
     return false
   }
+
+export async function launchWechatPaymentScheme(
+  productId: string,
+  quantity = 1,
+  outTradeNo?: string,
+): Promise<string> {
+  const handoff = await paymentHandoffApi.createScheme(productId, quantity, outTradeNo)
+  if (!handoff.urlScheme || !handoff.urlScheme.startsWith('weixin://')) {
+    throw new Error(t('subscription.failed'))
+  }
+  if (typeof window !== 'undefined') {
+    window.location.href = handoff.urlScheme
+  }
+  return handoff.ticket
+}
+
+export async function checkHandoffDelivered(ticket: string): Promise<'delivered' | 'pending' | 'expired'> {
+  try {
+    const state = await paymentHandoffApi.read(ticket)
+    if (!state.outTradeNo) return 'pending'
+    const order = await virtualPayApi.reconcile(state.outTradeNo)
+    return order.status === 'DELIVERED' ? 'delivered' : 'pending'
+  } catch (error) {
+    const code = (error as { code?: number })?.code
+    if (code === 404) return 'expired'
+    return 'pending'
+  }
+}
 

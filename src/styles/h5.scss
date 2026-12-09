@@ -24,6 +24,20 @@ taro-scroll-view-core {
   box-sizing: border-box;
 }
 
+/* ScrollView: ensure scroll-y / scroll-x containers remain scrollable even if page SCSS sets overflow: hidden */
+taro-scroll-view-core.taro-scroll-view__scroll-y {
+  overflow-y: auto !important;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+taro-scroll-view-core.taro-scroll-view__scroll-x {
+  overflow-x: auto !important;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
 /* Textarea: strip native browser gray background, border, and resize handle */
 taro-textarea-core {
   width: 100%;
