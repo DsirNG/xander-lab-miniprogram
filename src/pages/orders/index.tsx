@@ -19,7 +19,7 @@ import {
   requestVirtualPayment,
 } from '@/utils/virtualPayment'
 import { useUserStore } from '@/store/user'
-import { orderState, paymentCountdown } from './status'
+import { orderAmount, orderLabel, orderState, paymentCountdown } from './status'
 import './index.scss'
 
 export default function Orders() {
@@ -134,7 +134,7 @@ function OrderContent({ session }: { session: number }) {
       try {
         const handoff = await paymentHandoffApi.createQr(order.productId, order.quantity, order.outTradeNo)
         setPaySession({
-          title: `${order.productName || order.productId} · ¥${(order.amountFen / 100).toFixed(2)}`,
+          title: `${orderLabel(order, t)} · ${orderAmount(order)}`,
           qrCode: handoff.qrCode,
           ticket: handoff.ticket,
           expiresAt: handoff.expiresAt,
@@ -245,18 +245,14 @@ function OrderContent({ session }: { session: number }) {
         {records.map(order => (
           <View className="order-card" key={order.outTradeNo}>
             <View className="order-heading">
-              <Text>
-                {order.kind === 'points'
-                  ? t('orders.pointsCard', { points: order.points })
-                  : t('orders.plan', { tier: order.tier })}
-              </Text>
+              <Text>{orderLabel(order, t)}</Text>
               <Text className={`order-status order-status--${orderState(order, now).toLowerCase()}`}>
                 {t(`orders.${orderState(order, now)}`)}
               </Text>
             </View>
             <View className="order-field">
               <Text>{t('orders.amount')}</Text>
-              <Text className="order-field-value order-amount">¥{(order.amount / 100).toFixed(2)}</Text>
+              <Text className="order-field-value order-amount">{orderAmount(order)}</Text>
             </View>
             <View className="order-field">
               <Text>{t('orders.orderNo')}</Text>

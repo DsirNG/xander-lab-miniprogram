@@ -1,4 +1,15 @@
 import type { VirtualPayOrder } from '@/api/virtualPay'
+
+export function orderLabel(order: VirtualPayOrder, t: typeof import('@/i18n').t) {
+  return order.kind === 'points'
+    ? t('orders.pointsCard', { points: order.points })
+    : t('orders.plan', { tier: order.tier })
+}
+
+export function orderAmount(order: VirtualPayOrder) {
+  return `¥${(order.amount / 100).toFixed(2)}`
+}
+
 export function orderDeadline(order: VirtualPayOrder) {
   return order.expiresAt ? Date.parse(order.expiresAt) : Date.parse(order.createdAt ?? '') + 15 * 60 * 1000
 }
