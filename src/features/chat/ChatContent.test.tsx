@@ -119,6 +119,8 @@ vi.mock('@/components/Skeleton', () => ({ Skeleton: 'skeleton' }))
 vi.mock('@/components/Markdown', () => ({ Markdown: 'markdown' }))
 vi.mock('@/components/NavBar', () => ({ NavBar: 'navbar' }))
 vi.mock('@/components/Icon', () => ({ Icon: 'icon' }))
+vi.mock('@/pages/chat/components/ConversationContextSheet', () => ({ ConversationContextSheet: 'context-sheet' }))
+import { showThemedActionSheet } from '@/utils/actionSheet'
 import { ChatContent } from './ChatContent'
 function nodes(tree: any): any[] {
   if (Array.isArray(tree)) return tree.flatMap(nodes)
@@ -185,6 +187,7 @@ it('does not reconcile an old snapshot when stop is clicked before the new run i
   event({ event: 'accepted', data: { runVersion: 2 } })
   expect(await sent).toBe(true)
   expect(state.cancel).toHaveBeenCalledTimes(1)
+  expect(state.cancel).toHaveBeenCalledWith(7, 2)
 })
 it('locks sends until the terminal snapshot is applied', async () => {
   await open()
@@ -224,14 +227,36 @@ it('preserves a pending stop when the acknowledgement is lost and recovery finds
   }))
   const sent = component('composer').onSubmit('Cancel this request')
   await component('composer').onStop()
-  state.get.mockResolvedValue(
-    snapshot(2, 'running', [{ role: 'user', content: 'Cancel this request' }]),
-  )
+  const recovered = snapshot(2, 'running', [{ role: 'user', content: 'Cancel this request' }])
+  state.get.mockResolvedValue({
+    ...recovered,
+    conversation: { ...recovered.conversation, clientTurnId: state.send.mock.calls[0][4].clientTurnId },
+  })
   fail(new Error('connection lost'))
   expect(await sent).toBe(true)
   await Promise.resolve()
   expect(state.cancel).toHaveBeenCalledTimes(1)
+  expect(state.cancel).toHaveBeenCalledWith(7, 2)
   expect(state.send).toHaveBeenCalledTimes(1)
+})
+
+it('does not stop a newer submission with identical text after a lost acknowledgement', async () => {
+  await open()
+  let fail!: (error: Error) => void
+  state.send.mockImplementation(() => ({
+    done: new Promise((_resolve, reject) => { fail = reject }),
+    close: vi.fn(),
+  }))
+  const sent = component('composer').onSubmit('Repeat')
+  await component('composer').onStop()
+  const other = snapshot(3, 'running', [{ role: 'user', content: 'Repeat' }])
+  state.get.mockResolvedValue({
+    ...other,
+    conversation: { ...other.conversation, clientTurnId: 'turn_different_12345' },
+  })
+  fail(new Error('connection lost'))
+  expect(await sent).toBe(false)
+  expect(state.cancel).not.toHaveBeenCalled()
 })
 
 it('remeasures scrolling when an existing plan changes while thinking', async () => {
@@ -256,4 +281,18 @@ it('remeasures scrolling when an existing plan changes while thinking', async ()
   })
   render()
   expect(state.scrollRevision).not.toBe(previous)
+})
+
+it('opens context on demand for the active chat without sending a message', async () => {
+  await open()
+  expect(nodes(render()).some(node => node.type === 'context-sheet')).toBe(false)
+  vi.mocked(showThemedActionSheet).mockResolvedValueOnce({ tapIndex: 3, errMsg: 'showActionSheet:ok' })
+  await component('composer').onAddAttachment()
+  expect(showThemedActionSheet).toHaveBeenCalledWith(expect.objectContaining({
+    itemList: expect.arrayContaining(['chat.contextTitle']),
+  }))
+  expect(component('context-sheet').conversationId).toBe(7)
+  component('context-sheet').onClose()
+  expect(nodes(render()).some(node => node.type === 'context-sheet')).toBe(false)
+  expect(state.send).not.toHaveBeenCalled()
 })

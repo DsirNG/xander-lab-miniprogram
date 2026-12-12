@@ -1,3 +1,4 @@
+import { ConversationContextSheet } from '@/pages/chat/components/ConversationContextSheet'
 import { FileArtifactIcon } from '@/components/FileArtifactIcon'
 import { PresentationCard } from '@/pages/chat/components/PresentationCard'
 import { arrangePresentations, type PresentationReply } from '@/pages/chat/presentationTimeline'
@@ -212,6 +213,7 @@ export function ChatContent({
     Boolean(tokenStorage.getAccessToken() && Taro.getStorageSync<number>(ACTIVE_KEY)),
   )
   const [conversations, setConversations] = useState<AgentConversation[]>([])
+  const [contextId, setContextId] = useState<number | null>(null)
   const [active, setActive] = useState<ConversationSnapshot | null>(null)
   const [editing, setEditing] = useState<{ message: AgentMessage; requestId: string } | null>(null)
   const sendingRef = useRef(false)
@@ -298,6 +300,7 @@ export function ChatContent({
 
   useEffect(() => {
     if (panelActive) return
+    setContextId(null)
     if (closeTimerRef.current) {
       clearTimeout(closeTimerRef.current)
       closeTimerRef.current = null
@@ -371,7 +374,7 @@ export function ChatContent({
   const messages = useMemo(
     () =>
       restoreResultMessages(
-        active?.messages ?? EMPTY_MESSAGES,
+        active?.messages?.filter(message => message.kind !== 'compaction') ?? EMPTY_MESSAGES,
         active?.workspaceResults,
         active?.conversation.id ?? 0,
       ),
@@ -663,7 +666,7 @@ export function ChatContent({
     const accepted = new Promise<boolean>(resolve => {
       resolveAccepted = resolve
     })
-    const previousVersion = active?.conversation.id === id ? active.conversation.runVersion || 0 : 0
+    const clientTurnId = `turn_${Date.now()}_${Math.random().toString(36).slice(2)}`
     let version = 0
     let terminal = false
     let cancellationRequested = false
@@ -673,7 +676,7 @@ export function ChatContent({
         cancellationRequested = true
         return
       }
-      await agentApi.cancel(id)
+      await agentApi.cancel(id, version)
     }
     let attached = true
     // Keep the originating HTTP stream alive until the turn ends. Switching tabs
@@ -696,8 +699,8 @@ export function ChatContent({
         // The POST may already be committed. Reconcile once and subscribe; never resend it.
         const snapshot = await agentApi.getConversation(id)
         const recoveredOwnTurn =
-          (snapshot.conversation.runVersion || 0) > previousVersion &&
-          snapshot.messages.some(message => message.role === 'user' && message.content === content)
+          snapshot.conversation.clientTurnId === clientTurnId ||
+          (version > 0 && snapshot.conversation.runVersion === version)
         resolveAccepted(recoveredOwnTurn)
         if (!isCurrent()) return
         setActive(snapshot)
@@ -705,7 +708,7 @@ export function ChatContent({
           if (cancellationRequested && recoveredOwnTurn) {
             cancellationRequested = false
             try {
-              await agentApi.cancel(id)
+              await agentApi.cancel(id, snapshot.conversation.runVersion)
             } catch (failure) {
               if (isCurrent())
                 showToast(failure instanceof Error ? failure.message : t('ui.unableToCancel'))
@@ -755,7 +758,7 @@ export function ChatContent({
           }
           if (cancellationRequested) {
             cancellationRequested = false
-            void agentApi.cancel(id).catch(error => {
+            void agentApi.cancel(id, version).catch(error => {
               if (isCurrent())
                 showToast(error instanceof Error ? error.message : t('ui.unableToCancel'))
             })
@@ -768,7 +771,7 @@ export function ChatContent({
         watchdog.stop()
       }
       if (version) handleStreamEvent(id, version, ev)
-    })
+    }, { clientTurnId })
     void request.done.then(
       () => {
         watchdog.stop()
@@ -976,14 +979,19 @@ export function ChatContent({
   const handleAddAttachment = async () => {
     if (running || creating || uploadingAttachments) return
     const remaining = 5 - attachments.length
-    if (remaining <= 0) {
-      showToast(t('chat.attachmentLimit'))
-      return
-    }
     try {
       const action = await showThemedActionSheet({
-        itemList: [t('chat.takePhoto'), t('chat.chooseImage'), t('chat.chooseFile')],
+        itemList: [t('chat.takePhoto'), t('chat.chooseImage'), t('chat.chooseFile'),
+          ...(active ? [t('chat.contextTitle')] : [])],
       })
+      if (action.tapIndex === 3 && active) {
+        if (activeIdRef.current === active.conversation.id) setContextId(active.conversation.id)
+        return
+      }
+      if (remaining <= 0) {
+        showToast(t('chat.attachmentLimit'))
+        return
+      }
       let selected: Array<{ path: string; size: number; name?: string; type?: string }> = []
       if (action.tapIndex === 0 || action.tapIndex === 1) {
         const isCamera = action.tapIndex === 0
@@ -1282,7 +1290,9 @@ export function ChatContent({
       if (currentCancel) {
         await currentCancel()
       } else if (currentId > 0) {
-        await agentApi.cancel(currentId)
+        const version = active?.conversation.id === currentId && active.conversation.runVersion
+        if (!version) throw new Error(t('ui.unableToCancel'))
+        await agentApi.cancel(currentId, version)
       }
       if (session !== getSessionVersion()) return
       if (currentId > 0 && activeIdRef.current === currentId && streamRunRef.current != null)
@@ -1579,6 +1589,11 @@ export function ChatContent({
           {sidebar}
         </>
       )}
+      {panelActive && contextId && active?.conversation.id === contextId ? (
+        <ConversationContextSheet key={contextId} conversationId={contextId}
+          locked={running || syncingSnapshot || active.conversation.status === 'awaiting_approval'}
+          onClose={() => setContextId(null)} />
+      ) : null}
     </View>
   )
 }

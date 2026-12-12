@@ -20,6 +20,7 @@ export type AgentConversation = {
   status: ConversationStatus
   errorMessage?: string | null
   runVersion?: number | null
+  clientTurnId?: string | null
   cancelRequested?: number
   isPinned?: number
   lastReadAt?: string | null
@@ -34,12 +35,20 @@ export type AgentMessage = {
   id: number
   conversationId: number
   role: 'user' | 'assistant' | 'tool'
-  kind: 'message' | 'thought' | 'answer' | 'tool_call' | 'tool_result' | 'artifact' | 'quiz' | 'plan'
+  kind: 'message' | 'thought' | 'answer' | 'tool_call' | 'tool_result' | 'artifact' | 'quiz' | 'plan' | 'compaction'
   runVersion?: number | null
   toolName?: string | null
   content: string
   attachments?: AgentAttachment[]
   createdAt: string
+}
+
+export type ConversationContext = {
+  usage: { actual: number | null; estimated: number; window: number; output: number } | null
+  summary: string | null
+  compacted: boolean
+  busy: boolean
+  canCompact: boolean
 }
 
 export type ConversationSnapshot = {
@@ -105,6 +114,8 @@ export const agentApi = {
       data: { content },
     }),
   getConversation: (id: number) => request<ConversationSnapshot>(`/api/agent/conversations/${id}`),
+  getContext: (id: number) => request<ConversationContext>(`/api/agent/conversations/${id}/context`),
+  compactContext: (id: number) => request<ConversationContext>(`/api/agent/conversations/${id}/context`, { method: 'POST' }),
   getMessages: (id: number) => request<AgentMessage[]>(`/api/agent/conversations/${id}/messages`),
   /** Start and consume the same SSE request; the first event is delivered before completion. */
   sendMessageStream: (
@@ -112,17 +123,28 @@ export const agentApi = {
     content: string,
     attachments: AgentAttachment[] = [],
     onEvent: (event: AgentStreamEvent) => void,
+    options?: { clientTurnId?: string },
   ) =>
     requestEventStream(
       `/api/agent/conversations/${id}/messages/stream`,
       {
         method: 'POST',
-        data: { content, attachments, locale: getLocale(), replyLanguage: getReplyLanguage(), timeZone: getTimeZone() },
+        data: {
+          content,
+          attachments,
+          ...(options?.clientTurnId ? { clientTurnId: options.clientTurnId } : {}),
+          locale: getLocale(),
+          replyLanguage: getReplyLanguage(),
+          timeZone: getTimeZone(),
+        },
       },
       onEvent,
     ),
-  cancel: (id: number) =>
-    request<AgentConversation>(`/api/agent/conversations/${id}/cancel`, { method: 'POST' }),
+  cancel: (id: number, runVersion: number) =>
+    request<AgentConversation>(`/api/agent/conversations/${id}/cancel`, {
+      method: 'POST',
+      data: { runVersion },
+    }),
   share: (id: number) =>
     request<string>(`/api/agent/conversations/${id}/share`, { method: 'POST' }),
 }

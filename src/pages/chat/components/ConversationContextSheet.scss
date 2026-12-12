@@ -1,0 +1,49 @@
+.chat-context-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: flex-end;
+  background: var(--chat-overlay);
+}
+.chat-context-sheet {
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 16px 20px calc(16px + env(safe-area-inset-bottom));
+  background: var(--chat-surface);
+  color: var(--chat-ink);
+  border-radius: 20px 20px 0 0;
+}
+.chat-context-head, .chat-context-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.chat-context-body {
+  height: 42vh;
+  margin: 14px 0;
+  color: var(--chat-ink-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.chat-context-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chat-context-label {
+  color: var(--chat-ink);
+  font-weight: 600;
+}
+.chat-context-summary {
+  white-space: pre-wrap;
+  word-break: break-all;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--chat-surface-strong);
+}

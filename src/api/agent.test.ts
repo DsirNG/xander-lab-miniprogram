@@ -18,6 +18,15 @@ it('extracts conversations from the paginated API response', async () => {
   expect(await agentApi.listConversations()).toEqual(items)
 })
 
+it('only requests manual compression through the selected conversation context endpoint', async () => {
+  await agentApi.getContext(18)
+  await agentApi.compactContext(18)
+  expect(vi.mocked(request).mock.calls).toEqual([
+    ['/api/agent/conversations/18/context'],
+    ['/api/agent/conversations/18/context', { method: 'POST' }],
+  ])
+})
+
 it('supports the legacy array response', async () => {
   vi.mocked(request).mockResolvedValue([])
   expect(await agentApi.listConversations()).toEqual([])
@@ -79,4 +88,19 @@ it('supports paged server-side conversation search and read tracking', async () 
   expect(request).toHaveBeenLastCalledWith('/api/agent/conversations?page=2&size=20&search=A%26B')
   await agentApi.markRead(3)
   expect(request).toHaveBeenLastCalledWith('/api/agent/conversations/3/read', { method: 'POST' })
+})
+
+it('binds the submit and stop requests to the originating turn', () => {
+  const clientTurnId = 'turn_1234567890123456'
+  agentApi.sendMessageStream(7, 'continue', [], vi.fn(), { clientTurnId })
+  expect(requestEventStream).toHaveBeenLastCalledWith(
+    '/api/agent/conversations/7/messages/stream',
+    expect.objectContaining({ data: expect.objectContaining({ clientTurnId }) }),
+    expect.any(Function),
+  )
+  agentApi.cancel(7, 12)
+  expect(request).toHaveBeenCalledWith('/api/agent/conversations/7/cancel', {
+    method: 'POST',
+    data: { runVersion: 12 },
+  })
 })
