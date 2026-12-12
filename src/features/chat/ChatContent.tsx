@@ -9,6 +9,7 @@ import { showThemedActionSheet } from '@/utils/actionSheet'
 import { NativeChatDrawer } from '@/components/NativeChatDrawer'
 import { ChatKeyboardClearance } from '@/components/ChatKeyboardClearance'
 import { useChatKeyboard } from '@/store/chatKeyboard'
+import { useH5Keyboard } from '@/hooks/useH5Keyboard'
 import { ChatImage as GeneratedImage } from '@/pages/chat/components/ChatImage'
 import { loadChatImage } from '@/utils/chatImageCache'
 import { DrawerMotionView } from '@/components/DrawerMotionView'
@@ -37,7 +38,12 @@ import { usePanelActive } from '@/hooks/usePanelActive'
 import { ensureLogin, useUserStore } from '@/store/user'
 import { truncate } from '@/utils/markdown'
 import { t, useLocale } from '@/i18n'
-import { ChatComposer, type ComposerAttachmentItem } from '@/pages/chat/components/ChatComposer'
+import {
+  attachmentItemKey,
+  ChatComposer,
+  type ComposerAttachmentItem,
+} from '@/pages/chat/components/ChatComposer'
+import { mergeUploadedAttachment, toSendableAttachments } from '@/pages/chat/attachments'
 import { ChatDrawer } from '@/pages/chat/components/ChatDrawer'
 import {
   absoluteMediaUrl,
@@ -67,6 +73,12 @@ import { ArtifactFiles, parseArtifact } from '@/pages/chat/components/ArtifactFi
 import { parseQuizSubmission } from '@/pages/chat/quizSubmission'
 import { createAnswerAccumulator } from '@/pages/chat/answerAccumulator'
 import { reconcilePlanTimeline } from '@/pages/chat/planTimeline'
+import { buildToolCallTraceMap, type ToolTraceItem } from '@/pages/chat/traceModel'
+import { ActivityDuration, TraceCard } from '@/pages/chat/components/TraceCard'
+import { isWebResearchTool } from '@/pages/chat/webResearch'
+import { WebResearchCard } from '@/pages/chat/components/WebResearchCard'
+import { isAudioTool } from '@/pages/chat/audioTools'
+import { AudioResultCard } from '@/pages/chat/components/AudioResultCard'
 import './ChatContent.scss'
 
 const ACTIVE_KEY = privateCacheKeys.activeChat
@@ -116,6 +128,7 @@ const EMPTY_IMAGE_URLS = new Set<string>()
 type StreamToolState = {
   name: string
   message: string
+  startedAt?: number
   progress?: number
   estimated?: boolean
   saving?: boolean
@@ -225,6 +238,7 @@ export function ChatContent({
   const inputRef = useRef('')
   const [attachments, setAttachments] = useState<ComposerAttachmentItem[]>([])
   const [uploadingAttachments, setUploadingAttachments] = useState(false)
+  const [deepThinking, setDeepThinking] = useState(false)
   const [running, setRunning] = useState(false)
   const [creating, setCreating] = useState(false)
   const [thoughtOpen, setThoughtOpen] = useState<Record<number, boolean>>({})
@@ -258,6 +272,12 @@ export function ChatContent({
     Taro.onKeyboardHeightChange?.(onHeight)
     return () => Taro.offKeyboardHeightChange?.(onHeight)
   }, [panelActive, updateKeyboardInset])
+  // APK / H5: the WebView has no native keyboard event, so measure the viewport instead.
+  const setH5KeyboardHeight = useCallback(
+    (height: number) => useChatKeyboard.getState().setHeight(height),
+    [],
+  )
+  useH5Keyboard(panelActive, setH5KeyboardHeight)
 
   // 主面板左缘圆角对齐屏幕物理圆角：取窗口安全区顶部高度注入 CSS 变量。
   const shellStyle = useMemo(() => {
@@ -309,6 +329,8 @@ export function ChatContent({
   }, [panelActive, updateDrawerPhase])
 
   const isNativeDrawer = process.env.TARO_ENV === 'weapp'
+  const useH5DomGesture = process.env.TARO_ENV === 'h5'
+  const chatPageRef = useRef<HTMLElement | null>(null)
   const nativeSuppressUntil = useRef(0)
   const fallbackDrawerGesture = useDrawerGesture({
     phase: () => drawerPhaseRef.current,
@@ -316,16 +338,48 @@ export function ChatContent({
     reveal: openDrawer,
     settle: open => (open ? openDrawer() : closeDrawer()),
   })
+  const fallbackGestureRef = useRef(fallbackDrawerGesture)
+  fallbackGestureRef.current = fallbackDrawerGesture
 
-  const drawerGesture = isNativeDrawer
-    ? {
-        onTouchStart: () => undefined,
-        onTouchMove: () => undefined,
-        onTouchEnd: () => undefined,
-        onTouchCancel: () => undefined,
-        suppressClick: () => Date.now() < nativeSuppressUntil.current,
-      }
-    : fallbackDrawerGesture
+  useEffect(() => {
+    if (!useH5DomGesture) return
+    const host = chatPageRef.current
+    if (!host || typeof host.addEventListener !== 'function') return
+    const onStart = (event: TouchEvent) => {
+      const target = event.target as Element | null
+      if (target?.closest?.('.chat-composer-dock, .chat-rename-overlay')) return
+      fallbackGestureRef.current.onTouchStart(event as any)
+    }
+    const onMove = (event: TouchEvent) => {
+      fallbackGestureRef.current.onTouchMove(event as any)
+    }
+    const onEnd = () => fallbackGestureRef.current.onTouchEnd()
+    const onCancel = () => fallbackGestureRef.current.onTouchCancel()
+    host.addEventListener('touchstart', onStart, { passive: true })
+    host.addEventListener('touchmove', onMove, { passive: false })
+    host.addEventListener('touchend', onEnd, { passive: true })
+    host.addEventListener('touchcancel', onCancel, { passive: true })
+    return () => {
+      host.removeEventListener('touchstart', onStart)
+      host.removeEventListener('touchmove', onMove)
+      host.removeEventListener('touchend', onEnd)
+      host.removeEventListener('touchcancel', onCancel)
+    }
+  }, [useH5DomGesture])
+
+  const drawerGesture =
+    isNativeDrawer || useH5DomGesture
+      ? {
+          onTouchStart: () => undefined,
+          onTouchMove: () => undefined,
+          onTouchEnd: () => undefined,
+          onTouchCancel: () => undefined,
+          suppressClick: () =>
+            isNativeDrawer
+              ? Date.now() < nativeSuppressUntil.current
+              : fallbackGestureRef.current.suppressClick(),
+        }
+      : fallbackDrawerGesture
 
   useEffect(() => {
     if (!panelActive) useDrawerDrag.getState().setOffset(null)
@@ -342,6 +396,7 @@ export function ChatContent({
   const [syncingSnapshot, setSyncingSnapshot] = useState(false)
   const [streamAnswer, setStreamAnswer] = useState('')
   const [streamThought, setStreamThought] = useState('')
+  const [streamThoughtStartedAt, setStreamThoughtStartedAt] = useState<number | null>(null)
   const [streamTool, setStreamTool] = useState<StreamToolState | null>(null)
   const [streamImageResult, setStreamImageResult] = useState<GeneratedImageResult | null>(null)
   const [streamCards, setStreamCards] = useState<AgentMessage[]>([])
@@ -414,6 +469,7 @@ export function ChatContent({
       ),
     [messages, streamCards, streamPlan, active?.conversation.id, active?.conversation.runVersion],
   )
+  const toolTraces = useMemo(() => buildToolCallTraceMap(timelineMessages), [timelineMessages])
   const messageTurns = useMemo(
     () =>
       groupMessagesIntoTurns(
@@ -475,6 +531,7 @@ export function ChatContent({
     answerStateRef.current.reset()
     setStreamAnswer('')
     setStreamThought('')
+    setStreamThoughtStartedAt(null)
     setStreamTool(null)
     setStreamImageResult(null)
     setStreamCards([])
@@ -532,7 +589,9 @@ export function ChatContent({
       answerStateRef.current.replace(String(ev.data ?? ''))
       flushAnswerBuffer()
     } else if (ev.event === 'thought') {
-      setStreamThought(String(ev.data ?? ''))
+      const nextThought = String(ev.data ?? '')
+      setStreamThought(nextThought)
+      if (nextThought) setStreamThoughtStartedAt(previous => previous ?? Date.now())
     } else if (ev.event === 'quiz' || ev.event === 'artifact') {
       const kind = ev.event
       const payload = objectPayload(ev.data)
@@ -554,13 +613,19 @@ export function ChatContent({
     } else if (ev.event === 'tool_start') {
       const data = ev.data as ToolEventData | undefined
       const name = String(data?.tool ?? t('ui.internalTool'))
-      setStreamTool({ name, message: '', ...(isImageTool(name) ? { progress: 0, requestedCount: data?.requestedCount } : {}) })
+      setStreamTool({
+        name,
+        message: '',
+        startedAt: Date.now(),
+        ...(isImageTool(name) ? { progress: 0, requestedCount: data?.requestedCount } : {}),
+      })
       if (isImageTool(name)) setStreamImageResult(null)
     } else if (ev.event === 'tool_progress') {
       const data = ev.data as ToolEventData | undefined
       setStreamTool(previous => ({
         name: String(data?.tool ?? previous?.name ?? t('ui.internalTool')),
         message: String(data?.message ?? previous?.message ?? ''),
+        startedAt: previous?.startedAt ?? Date.now(),
         progress:
           typeof data?.progress === 'number' && Number.isFinite(data.progress)
             ? Math.max(previous?.progress ?? 0, Math.min(100, Math.round(data.progress)))
@@ -605,8 +670,11 @@ export function ChatContent({
         )
       }
       setStreamTool(null)
-    } else if (ev.event === 'tool_error') {
-      const payload = objectPayload(ev.data)
+    } else if (ev.event === 'tool_error' || ev.event === 'tool_unknown') {
+      const data = objectPayload(ev.data)
+      const payload = ev.event === 'tool_unknown'
+        ? { ...data, result: { ...objectPayload(data.result), ok: false, outcomeUnknown: true } }
+        : data
       setStreamCards(previous =>
         upsertResultMessages(previous, [
           {
@@ -771,7 +839,7 @@ export function ChatContent({
         watchdog.stop()
       }
       if (version) handleStreamEvent(id, version, ev)
-    }, { clientTurnId })
+    }, { deepThinking, clientTurnId })
     void request.done.then(
       () => {
         watchdog.stop()
@@ -1053,7 +1121,7 @@ export function ChatContent({
 
       // 1. 立即占位并显示本地预览和加载动画
       const placeholderItems: ComposerAttachmentItem[] = valid.map((file, idx) => ({
-        id: `upload-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+        clientId: `upload-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
         url: file.path,
         tempPath: file.path,
         name: file.name || 'file',
@@ -1070,22 +1138,9 @@ export function ChatContent({
         placeholderItems.map(async item => {
           try {
             const uploaded = await agentApi.uploadAttachment(item.tempPath || item.url)
-            setAttachments(current =>
-              current.map(a =>
-                a.id === item.id
-                  ? {
-                      ...a,
-                      url: uploaded.url,
-                      name: uploaded.name || a.name,
-                      contentType: uploaded.contentType || a.contentType,
-                      size: uploaded.size || a.size,
-                      status: 'done',
-                    }
-                  : a,
-              ),
-            )
+            setAttachments(current => mergeUploadedAttachment(current, item.clientId!, uploaded))
           } catch {
-            setAttachments(current => current.filter(a => a.id !== item.id))
+            setAttachments(current => current.filter(a => a.clientId !== item.clientId))
             showToast(t('chat.attachmentUploadFailed'))
           }
         }),
@@ -1113,9 +1168,8 @@ export function ChatContent({
     )
       return false
     chatScroll.followLatest()
-    const selectedAttachments: AgentAttachment[] = (protocol || cardAction ? [] : attachments)
-      .filter(item => item.status !== 'uploading' && item.status !== 'error')
-      .map(({ id, status, tempPath, ...agentAttachment }) => agentAttachment)
+    const selectedAttachments: AgentAttachment[] =
+      protocol || cardAction ? [] : toSendableAttachments(attachments)
     if (loadingConversation) return false
     const rawContent = (forcedContent ?? inputRef.current).trim()
     if ((!rawContent && !selectedAttachments.length) || running || creating || uploadingAttachments)
@@ -1308,6 +1362,7 @@ export function ChatContent({
 
   const chatSurface = (
     <DrawerMotionView
+      rounded
       className={`chat-main-shell ${
         drawerPhase === 'open'
           ? 'is-drawer-open'
@@ -1376,6 +1431,7 @@ export function ChatContent({
                       onQuizSubmit={onQuizSubmit}
                       cardsDisabled={cardsDisabled}
                       answeredQuizIds={answeredQuizIds}
+                      trace={toolTraces.get(message.id)}
                     />
                   ))}
                 </View>
@@ -1397,16 +1453,15 @@ export function ChatContent({
                   {streamTool?.name === IMAGE_TOOL ? (
                     <ImageGenerationPanel tool={streamTool} showPlaceholder={!streamImageResult} />
                   ) : streamTool ? (
-                    <View className="msg-tool">
-                      <View className="msg-tool-dot" />
-                      <Text>
-                        {streamTool.message ||
-                          (presentationTools.has(streamTool.name) ||
-                          presentationSupportTools.has(streamTool.name)
-                            ? t('ppt.processing')
-                            : `${t('ui.usingTool')}${streamTool.name}`)}
-                      </Text>
-                    </View>
+                    <TraceCard
+                      trace={{
+                        id: 'stream-tool',
+                        tool: streamTool.name,
+                        status: 'running',
+                        message: streamTool.message,
+                        startedAt: streamTool.startedAt,
+                      }}
+                    />
                   ) : null}
                   {streamImageResult ? (
                     <GeneratedImage
@@ -1416,7 +1471,10 @@ export function ChatContent({
                   ) : null}
                   {streamThought ? (
                     <View className="msg-thought">
-                      <Text className="msg-thought-title">{t('ui.thinking')}</Text>
+                      <View className="msg-thought-header">
+                        <Text className="msg-thought-title">{t('ui.thinking')}</Text>
+                        <ActivityDuration startedAt={streamThoughtStartedAt} active={running} />
+                      </View>
                       <Text>{truncate(streamThought, 120)}</Text>
                     </View>
                   ) : null}
@@ -1502,13 +1560,15 @@ export function ChatContent({
         creating={creating}
         attachments={attachments}
         uploading={uploadingAttachments}
+        deepThinking={deepThinking}
+        showScrollToBottom={chatScroll.showScrollToBottom}
         onChange={handleComposerChange}
         onAddAttachment={handleAddAttachment}
         onRemoveAttachment={idOrUrl =>
-          setAttachments(current =>
-            current.filter(item => (item.id ? item.id !== idOrUrl : item.url !== idOrUrl)),
-          )
+          setAttachments(current => current.filter(item => attachmentItemKey(item) !== idOrUrl))
         }
+        onToggleDeepThinking={() => setDeepThinking(previous => !previous)}
+        onScrollToBottom={chatScroll.followLatest}
         onSubmit={content => handleSend(content)}
         onStop={handleCancel}
         onKeyboardHeightChange={updateKeyboardInset}
@@ -1569,7 +1629,12 @@ export function ChatContent({
   )
 
   return (
-    <View className={`chat-page ${isNativeDrawer ? 'chat-page--native-drawer' : ''}`}>
+    <View
+      ref={element => {
+        chatPageRef.current = element as unknown as HTMLElement | null
+      }}
+      className={`chat-page ${isNativeDrawer ? 'chat-page--native-drawer' : ''}`}
+    >
       {isNativeDrawer ? (
         <NativeChatDrawer
           open={drawerPhase === 'open'}
@@ -1617,6 +1682,7 @@ const MessagePart = memo(function MessagePart({
   onQuizSubmit,
   cardsDisabled,
   answeredQuizIds,
+  trace,
 }: {
   message: PresentationReply
   imageResultUrls: Set<string>
@@ -1629,6 +1695,7 @@ const MessagePart = memo(function MessagePart({
   onQuizSubmit: (payload: QuizSubmission) => Promise<boolean>
   cardsDisabled: boolean
   answeredQuizIds: Map<string, QuizSubmission>
+  trace?: ToolTraceItem
 }) {
   useLocale()
   const toggle = useCallback(() => onToggleThought(message.id), [onToggleThought, message.id])
@@ -1692,13 +1759,15 @@ const MessagePart = memo(function MessagePart({
   if (message.kind === 'tool_call') {
     if (isImageTool(message.toolName)) return null
     return (
-      <View className="msg-tool">
-        <View className="msg-tool-dot" />
-        <Text>
-          {t('ui.usingTool')}
-          {message.toolName || t('ui.internalTool')}
-        </Text>
-      </View>
+      <TraceCard
+        trace={
+          trace ?? {
+            id: message.id,
+            tool: message.toolName || '',
+            status: 'done',
+          }
+        }
+      />
     )
   }
   if (message.kind === 'quiz') {
@@ -1732,9 +1801,16 @@ const MessagePart = memo(function MessagePart({
       </View>
     ) : result.url ? <GeneratedImage result={result as GeneratedImageResult} onLayout={onLayout} /> : null
     const payload = objectPayload(message.content)
+    const tool = String(payload.tool || message.toolName || '')
+    if (isWebResearchTool(tool)) {
+      return <WebResearchCard tool={tool} result={payload} />
+    }
+    if (isAudioTool(tool)) {
+      return <AudioResultCard tool={tool} result={payload} />
+    }
     return (
       <ResultCard
-        tool={String(payload.tool || message.toolName || '')}
+        tool={tool}
         result={payload}
         onPrompt={onCardPrompt}
         disabled={cardsDisabled}

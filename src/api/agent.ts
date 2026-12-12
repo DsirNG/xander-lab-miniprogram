@@ -5,10 +5,12 @@ import { getLocale, getReplyLanguage } from '@/i18n'
 import { getTimeZone } from '@/utils/timeZone'
 
 export type AgentAttachment = {
+  id?: number
   url: string
   name: string
   contentType: string
   size: number
+  mediaAssetId?: number
 }
 
 export type ConversationStatus = 'ready' | 'running' | 'failed' | 'awaiting_approval'
@@ -123,7 +125,7 @@ export const agentApi = {
     content: string,
     attachments: AgentAttachment[] = [],
     onEvent: (event: AgentStreamEvent) => void,
-    options?: { clientTurnId?: string },
+    options?: { deepThinking?: boolean; clientTurnId?: string },
   ) =>
     requestEventStream(
       `/api/agent/conversations/${id}/messages/stream`,
@@ -133,6 +135,7 @@ export const agentApi = {
           content,
           attachments,
           ...(options?.clientTurnId ? { clientTurnId: options.clientTurnId } : {}),
+          ...(options?.deepThinking ? { deepThinking: true } : {}),
           locale: getLocale(),
           replyLanguage: getReplyLanguage(),
           timeZone: getTimeZone(),

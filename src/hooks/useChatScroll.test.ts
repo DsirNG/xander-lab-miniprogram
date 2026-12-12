@@ -1,6 +1,11 @@
 import { expect, it, vi } from 'vitest'
 vi.mock('@tarojs/taro', () => ({ default: {} }))
-import { createScrollFollow, shiftedScrollTop, keyboardBottomOffset } from './useChatScroll'
+import {
+  createScrollFollow,
+  isAwayFromBottom,
+  shiftedScrollTop,
+  keyboardBottomOffset,
+} from './useChatScroll'
 it('keeps the last short reply visible while lifting the conversation', () => {
   expect(keyboardBottomOffset(183, 50, 100, 388)).toBe(50)
   expect(keyboardBottomOffset(183, 500, 100, 388)).toBe(183)
@@ -31,4 +36,9 @@ it('sending a message or opening another chat resumes following', () => {
   expect(state.following).toBe(false)
   state.reset()
   expect(state.following).toBe(true)
+})
+it('shows scroll-to-bottom button only when reading away from bottom', () => {
+  expect(isAwayFromBottom(200, 1200, 500, false)).toBe(true)
+  expect(isAwayFromBottom(650, 1200, 500, false)).toBe(false)
+  expect(isAwayFromBottom(200, 1200, 500, true)).toBe(false)
 })

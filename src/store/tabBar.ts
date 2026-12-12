@@ -6,8 +6,10 @@ import { DEFAULT_FALLBACK_TAB, type TabKey } from '@/utils/tabBarRoute'
 type TabBarState = {
   active: TabKey
   chatEnabled: boolean
+  configLoaded: boolean
   setActive: (active: TabKey) => void
   setChatEnabled: (enabled: boolean) => void
+  applyChatConfig: (enabled: boolean, autoOpenChat?: boolean) => void
   refreshVersions: Record<TabKey, number>
   refreshTab: (tab: TabKey) => void
   pendingBlogTag: string | null
@@ -17,11 +19,25 @@ type TabBarState = {
 export const useTabBarStore = create<TabBarState>(set => ({
   active: DEFAULT_FALLBACK_TAB,
   chatEnabled: false,
+  configLoaded: false,
   setActive: active => set({ active }),
   setChatEnabled: enabled =>
     set(state => ({
       chatEnabled: enabled,
+      configLoaded: true,
       active: !enabled && state.active === 'chat' ? DEFAULT_FALLBACK_TAB : state.active,
+    })),
+  applyChatConfig: (enabled, autoOpenChat = false) =>
+    set(state => ({
+      chatEnabled: enabled,
+      configLoaded: true,
+      active: !enabled
+        ? state.active === 'chat'
+          ? DEFAULT_FALLBACK_TAB
+          : state.active
+        : autoOpenChat && state.active === DEFAULT_FALLBACK_TAB
+          ? 'chat'
+          : state.active,
     })),
   refreshVersions: {
     chat: 0,

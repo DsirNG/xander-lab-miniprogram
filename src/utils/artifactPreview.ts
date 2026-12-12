@@ -1,4 +1,5 @@
 import Taro from '@tarojs/taro'
+import { isH5, openRemoteFile } from '@/utils/h5Delivery'
 
 export type ArtifactFile = {
   path: string
@@ -267,6 +268,13 @@ export function isRichPreviewKind(kind: ArtifactKind): boolean {
 }
 
 export async function openOrShareArtifactFile(file: ArtifactFile): Promise<void> {
+  if (isH5()) {
+    // No WeChat file APIs in the APK: hosted files go to the system, inline text is copied.
+    if (file.url) openRemoteFile(file.url)
+    else if (isDocumentExtension(getFileExtension(file.path))) throw new Error('binary-document-missing')
+    else await Taro.setClipboardData({ data: file.content || '' })
+    return
+  }
   const ext = getFileExtension(file.path)
   const isDoc = isDocumentExtension(ext)
   let localPath = ''

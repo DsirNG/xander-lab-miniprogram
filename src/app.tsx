@@ -1,5 +1,6 @@
 import { promptLogin } from '@/utils/loginPrompt'
 import { setupAppUpdateManager } from '@/utils/appUpdate'
+import { preloadAgentConfig } from '@/api/agentConfigBootstrap'
 import './app.scss'
 import './components/Skeleton.scss'
 if (process.env.TARO_ENV === 'h5') {
@@ -15,6 +16,7 @@ export default function App({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setupAppUpdateManager()
+    void preloadAgentConfig()
     refreshUser().catch(() => undefined)
   }, [refreshUser])
 

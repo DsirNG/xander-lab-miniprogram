@@ -56,6 +56,10 @@ const hasVisibleRowContent = (
       row.actions.length,
   )
 
+export function isReadOnlyCardAction(action: CardAction): boolean {
+  return action.kind === 'navigate' || action.kind === 'external'
+}
+
 export function ResultCard({
   tool,
   result,
@@ -77,7 +81,7 @@ export function ResultCard({
   if (['quiz', 'files', 'image', 'steps', 'skill'].includes(card.family) && !card.failed) return null
   const visibleRows = card.rows.filter(row => hasVisibleRowContent(row, card.family))
   const perform = async (action: CardAction) => {
-    if (lock.current || disabled) return
+    if (lock.current || (disabled && !isReadOnlyCardAction(action))) return
     lock.current = true
     setBusy(action.key + action.id)
     setError(false)
@@ -166,7 +170,7 @@ export function ResultCard({
                 key={action.key}
                 size="sm"
                 variant="secondary"
-                disabled={disabled || Boolean(busy)}
+                disabled={(!isReadOnlyCardAction(action) && disabled) || Boolean(busy)}
                 loading={busy === action.key + action.id}
                 onClick={() => perform(action)}
               >

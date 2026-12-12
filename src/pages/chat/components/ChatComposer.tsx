@@ -1,13 +1,10 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Image, Text, Textarea, View } from '@tarojs/components'
 import { Icon } from '@/components/Icon'
-import type { AgentAttachment } from '@/api/agent'
+import { t } from '@/i18n'
+import { attachmentItemKey, type ComposerAttachmentItem } from '../attachments'
 
-export type ComposerAttachmentItem = AgentAttachment & {
-  id?: string
-  status?: 'uploading' | 'done' | 'error'
-  tempPath?: string
-}
+export { attachmentItemKey, type ComposerAttachmentItem }
 
 export function composerLineCount(lines: number) {
   return Math.min(6, Math.max(1, Number.isFinite(lines) ? Math.floor(lines) : 1))
@@ -29,9 +26,13 @@ interface ChatComposerProps {
   attachments: ComposerAttachmentItem[]
   uploading: boolean
   home?: boolean
+  deepThinking?: boolean
+  showScrollToBottom?: boolean
   onChange: (value: string) => void
   onAddAttachment: () => void
   onRemoveAttachment: (idOrUrl: string) => void
+  onToggleDeepThinking?: () => void
+  onScrollToBottom?: () => void
   onSubmit: (content?: string) => void
   onStop: () => void
   onLayoutChange?: () => void
@@ -50,9 +51,13 @@ export function ChatComposer({
   attachments,
   uploading,
   home = false,
+  deepThinking = false,
+  showScrollToBottom = false,
   onChange,
   onAddAttachment,
   onRemoveAttachment,
+  onToggleDeepThinking,
+  onScrollToBottom,
   onSubmit,
   onStop,
   onLayoutChange,
@@ -115,15 +120,27 @@ export function ChatComposer({
 
   return (
     <View className={`chat-composer-dock ${home ? 'is-home' : ''}`} onTouchStart={event => event.stopPropagation()}>
+      {showScrollToBottom && !home && onScrollToBottom ? (
+        <View
+          className="chat-scroll-to-bottom"
+          role="button"
+          ariaRole="button"
+          ariaLabel={t('chat.scrollToBottom')}
+          onClick={onScrollToBottom}
+        >
+          <View className="chat-scroll-to-bottom-arrow" />
+        </View>
+      ) : null}
       <View className="chat-composer">
         {attachments.length ? (
           <View className="chat-composer-attachments">
             {attachments.map(attachment => {
               const isItemUploading = attachment.status === 'uploading'
+              const itemKey = attachmentItemKey(attachment)
               return (
                 <View
                   className={`chat-composer-attachment ${isItemUploading ? 'is-uploading' : ''}`}
-                  key={attachment.id || attachment.url}
+                  key={itemKey}
                 >
                   {attachment.contentType.startsWith('image/') ? (
                     <Image
@@ -144,7 +161,7 @@ export function ChatComposer({
                   ) : (
                     <View
                       className="chat-composer-remove"
-                      onClick={() => onRemoveAttachment(attachment.id || attachment.url)}
+                      onClick={() => onRemoveAttachment(itemKey)}
                     >
                       <Icon name="close" />
                     </View>
@@ -155,16 +172,7 @@ export function ChatComposer({
           </View>
         ) : null}
 
-        <View className="chat-composer-row">
-          <View
-            className={`chat-attach-hitbox ${uploading ? 'is-uploading' : ''}`}
-            role="button"
-            ariaRole="button"
-            ariaLabel={placeholder}
-            onClick={() => { if (!disabled) onAddAttachment() }}
-          >
-            <Icon name="plus" />
-          </View>
+        <View className="chat-composer-input-row">
           <View className="chat-composer-field">
             <Textarea
               className="chat-composer-input"
@@ -190,7 +198,31 @@ export function ChatComposer({
             {!focused && !text && (
               <View className="chat-composer-hint" aria-hidden="true"><Text>{placeholder}</Text></View>
             )}
-
+          </View>
+        </View>
+        <View className="chat-composer-toolbar">
+          <View className="chat-composer-toolbar-left">
+            <View
+              className={`chat-attach-hitbox ${uploading ? 'is-uploading' : ''}`}
+              role="button"
+              ariaRole="button"
+              ariaLabel={placeholder}
+              onClick={() => { if (!disabled) onAddAttachment() }}
+            >
+              <Icon name="plus" />
+            </View>
+            {onToggleDeepThinking ? (
+              <View
+                className={`chat-deep-think-pill ${deepThinking ? 'is-active' : ''}`}
+                role="button"
+                ariaRole="button"
+                ariaLabel={t('chat.deepThinking')}
+                onClick={onToggleDeepThinking}
+              >
+                <View className="chat-deep-think-dot" />
+                <Text className="chat-deep-think-label">{t('chat.deepThinking')}</Text>
+              </View>
+            ) : null}
           </View>
           <View
             className="chat-send-hitbox"

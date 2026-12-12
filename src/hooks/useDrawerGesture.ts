@@ -60,7 +60,10 @@ export function useDrawerGesture({
     current.lastAt = now
     current.offset = drawerOffset(current.start, dx, current.width)
     useDrawerDrag.getState().moveOffset(current.offset)
-    event.stopPropagation()
+    if (typeof (event as unknown as { preventDefault?: () => void }).preventDefault === 'function') {
+      ;(event as unknown as { preventDefault: () => void }).preventDefault()
+    }
+    event.stopPropagation?.()
   }
   const finish = (cancelled: boolean) => {
     const current = gesture.current

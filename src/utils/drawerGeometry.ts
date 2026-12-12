@@ -8,7 +8,11 @@ export function drawerTravel(windowWidth: number, capsuleLeft?: number) {
 export function getDrawerTravel() {
   let windowWidth = 375
   let capsuleLeft: number | undefined
-  try { windowWidth = Taro.getWindowInfo().windowWidth || 375 } catch { /* Design fallback. */ }
+  if (typeof window !== 'undefined' && window.innerWidth > 0) {
+    windowWidth = window.innerWidth
+  } else {
+    try { windowWidth = Taro.getWindowInfo().windowWidth || 375 } catch { /* Design fallback. */ }
+  }
   try {
     const capsule = Taro.getMenuButtonBoundingClientRect?.()
     if (capsule && capsule.left > 0) capsuleLeft = capsule.left

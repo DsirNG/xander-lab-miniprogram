@@ -34,6 +34,15 @@ export function createScrollFollow() {
   }
 }
 
+export function isAwayFromBottom(
+  top: number,
+  height: number,
+  viewport: number,
+  following: boolean,
+) {
+  return !following && viewport > 0 && height - top - viewport > 120
+}
+
 /** Wait for the native view commit before scrolling; respect deliberate history reading. */
 export function useChatScroll(
   conversationId: number | undefined,
@@ -51,6 +60,7 @@ export function useChatScroll(
   const alive = useRef(true)
   const [scrollTop, setScrollTop] = useState(0)
   const [scrollTarget, setScrollTarget] = useState('')
+  const [awayFromBottom, setAwayFromBottom] = useState(false)
   const scrollToBottom = useCallback(() => {
     Taro.nextTick(() => {
       if (!alive.current) return
@@ -98,6 +108,7 @@ export function useChatScroll(
   }, [])
   useEffect(() => {
     follow.current.reset()
+    setAwayFromBottom(false)
   }, [conversationId])
   useLayoutEffect(() => {
     if (!ready) return
@@ -112,6 +123,7 @@ export function useChatScroll(
   return {
     scrollTop,
     scrollTarget,
+    showScrollToBottom: awayFromBottom,
     // Keep the pre-keyboard content canvas: even a short reply moves with the composer.
     contentStyle:
       restingHeight > 0
@@ -120,6 +132,7 @@ export function useChatScroll(
     scrollToBottom,
     followLatest() {
       follow.current.reset()
+      setAwayFromBottom(false)
       scrollToBottom()
     },
     onTouchStart() {
@@ -136,9 +149,18 @@ export function useChatScroll(
         viewport.current,
         Date.now() < gestureUntil.current,
       )
+      setAwayFromBottom(
+        isAwayFromBottom(
+          event.detail.scrollTop,
+          event.detail.scrollHeight,
+          viewport.current,
+          follow.current.following,
+        ),
+      )
     },
     onScrollToLower() {
       follow.current.reset()
+      setAwayFromBottom(false)
     },
   }
 }

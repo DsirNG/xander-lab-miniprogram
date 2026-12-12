@@ -13,6 +13,7 @@ export function arrangePresentations(
     pending = new Map<string, AgentMessage>()
   let answer = -1
   let version: number | null = null
+  let lastProgressText = ''
   const flush = () => {
     if (pending.size && (activeVersion === null || version !== activeVersion)) {
       if (answer < 0) {
@@ -30,6 +31,7 @@ export function arrangePresentations(
     }
     pending.clear()
     answer = -1
+    lastProgressText = ''
   }
   for (const entry of entries) {
     if (
@@ -45,8 +47,11 @@ export function arrangePresentations(
       if (entry.kind === 'tool_result' && tool === 'report_presentation_progress') {
         const result = objectPayload(payload.result || payload),
           data = objectPayload(result.data || result)
-        if (typeof data.message === 'string')
-          output.push({ ...entry, presentationProgress: data.message })
+        const progressText = typeof data.message === 'string' ? data.message.trim() : ''
+        if (progressText && progressText !== lastProgressText) {
+          lastProgressText = progressText
+          output.push({ ...entry, presentationProgress: progressText })
+        }
       }
       continue
     }

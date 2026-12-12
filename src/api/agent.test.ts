@@ -90,6 +90,15 @@ it('supports paged server-side conversation search and read tracking', async () 
   expect(request).toHaveBeenLastCalledWith('/api/agent/conversations/3/read', { method: 'POST' })
 })
 
+it('includes deepThinking flag in stream request when enabled', () => {
+  agentApi.sendMessageStream(7, 'Analyze this', [], vi.fn(), { deepThinking: true })
+  expect(requestEventStream).toHaveBeenLastCalledWith(
+    '/api/agent/conversations/7/messages/stream',
+    expect.objectContaining({ data: expect.objectContaining({ deepThinking: true }) }),
+    expect.any(Function),
+  )
+})
+
 it('binds the submit and stop requests to the originating turn', () => {
   const clientTurnId = 'turn_1234567890123456'
   agentApi.sendMessageStream(7, 'continue', [], vi.fn(), { clientTurnId })

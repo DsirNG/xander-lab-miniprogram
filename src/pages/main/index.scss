@@ -44,6 +44,11 @@
   transform: translate3d(var(--chat-drawer-offset), 0, 0);
 }
 
+/* APK / H5: the keyboard owns the bottom edge, so the floating tab bar steps aside. */
+.main-shell__navigation.is-keyboard {
+  display: none;
+}
+
 .main-shell__navigation.is-drawer-open .tab-bar,
 .main-shell__navigation.is-drawer-closing .tab-bar,
 .main-shell__navigation.is-drawer-dragging .tab-bar {

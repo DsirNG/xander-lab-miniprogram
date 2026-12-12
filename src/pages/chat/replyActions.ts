@@ -1,4 +1,5 @@
 import Taro from '@tarojs/taro'
+import { isH5, shareText } from '@/utils/h5Delivery'
 import {
   getSessionVersion,
   privateCacheKeys,
@@ -25,6 +26,7 @@ export function toggleReaction(key: string, next: Exclude<Reaction, null>): Reac
 let shareId = 0
 /** Shares only the selected answer; never publishes the conversation or its attachments. */
 export async function shareReply(content: string) {
+  if (isH5()) return shareText(content)
   if (!Taro.shareFileMessage || !Taro.env?.USER_DATA_PATH) throw new Error('unsupported')
   const fs = Taro.getFileSystemManager()
   const filePath = `${Taro.env.USER_DATA_PATH}/DinQor-reply-${Date.now()}-${++shareId}.txt`

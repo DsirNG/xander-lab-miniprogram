@@ -19,6 +19,7 @@ import type { UserInfo } from '@/store/user'
 import { useEffect, useRef, useState } from 'react'
 import { useNavbarLayout } from '@/hooks/useNavbarLayout'
 import { navigateToTab } from '@/store/tabBar'
+import { DrawerSidebarMotionView } from '@/components/DrawerMotionView'
 
 interface ChatDrawerProps {
   visible: boolean
@@ -198,7 +199,7 @@ export function ChatDrawer({
       className={`chat-drawer-layer ${visible ? 'is-visible' : 'is-hidden'}`}
       ariaLabel={t('ui.recentConversations')}
     >
-      <View
+      <DrawerSidebarMotionView
         className={`chat-drawer-content ${closing ? 'is-closing' : ''}`}
         role="dialog"
         ariaRole="dialog"
@@ -396,7 +397,7 @@ export function ChatDrawer({
             </View>
           </View>
         ) : null}
-      </View>
+      </DrawerSidebarMotionView>
       {renaming ? (
         <View className="chat-rename-overlay" catchMove>
           <View

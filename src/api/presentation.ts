@@ -1,4 +1,5 @@
 import Taro from '@tarojs/taro'
+import { isH5, openRemoteFile } from '@/utils/h5Delivery'
 import { request } from './http'
 import { getSessionVersion } from '@/utils/privateCache'
 import { t } from '@/i18n'
@@ -94,6 +95,7 @@ export async function openPresentation(id: string, share = false) {
     data = await presentationApi.get(id)
   const url = data.status === 'completed' ? safeMedia(data.files?.pptx?.url) : ''
   if (!url || session !== getSessionVersion()) throw new Error(t('ppt.notReady'))
+  if (isH5()) return openRemoteFile(url)
   const file = await Taro.downloadFile({ url })
   if (session !== getSessionVersion() || file.statusCode !== 200 || !file.tempFilePath)
     throw new Error(t('ppt.downloadFailed'))

@@ -7,9 +7,10 @@ import { ensureLogin } from '@/store/user'
 import { View } from '@tarojs/components'
 import { useDidShow, useLoad } from '@tarojs/taro'
 import { useEffect, useRef, useState } from 'react'
-import { agentApi } from '@/api/agent'
+import { preloadAgentConfig } from '@/api/agentConfigBootstrap'
 import { TabBar } from '@/components/TabBar'
 import { useTabBarStore } from '@/store/tabBar'
+import { useChatKeyboard } from '@/store/chatKeyboard'
 import { DEFAULT_FALLBACK_TAB, TAB_ITEMS, type TabKey } from '@/utils/tabBarRoute'
 import { ChatPanel } from './panels/ChatPanel'
 import type { ChatDrawerPhase } from '@/features/chat/ChatContent'
@@ -27,8 +28,9 @@ export default function MainPage() {
   const signedIn = hasSession()
   const active = useTabBarStore(state => state.active)
   const chatEnabled = useTabBarStore(state => state.chatEnabled)
+  const configLoaded = useTabBarStore(state => state.configLoaded)
   const setActive = useTabBarStore(state => state.setActive)
-  const setChatEnabled = useTabBarStore(state => state.setChatEnabled)
+  const applyChatConfig = useTabBarStore(state => state.applyChatConfig)
   const refreshVersions = useTabBarStore(state => state.refreshVersions)
   const [visited, setVisited] = useState<Set<TabKey>>(() => new Set([active]))
   const [initialBlogTag, setInitialBlogTag] = useState('')
@@ -47,28 +49,19 @@ export default function MainPage() {
     renderCount: renderCountRef.current,
   })
 
-  const syncAgentConfig = () => {
-    void agentApi
-      .getConfig()
-      .then(config => {
-        const enabled =
-          process.env.TARO_ENV === 'weapp'
-            ? Boolean(config?.miniappChatEnabled)
-            : Boolean(config?.webChatEnabled ?? config?.chatEnabled)
-        setChatEnabled(enabled)
-        if (
+  const syncAgentConfig = (force = false) => {
+    void preloadAgentConfig(force)
+      .then(enabled => {
+        const shouldAutoOpen =
           enabled &&
           process.env.TARO_ENV !== 'weapp' &&
           !explicitTabRef.current &&
-          !autoOpenedChatRef.current &&
-          useTabBarStore.getState().active === DEFAULT_FALLBACK_TAB
-        ) {
-          autoOpenedChatRef.current = true
-          setActive('chat')
-        }
+          !autoOpenedChatRef.current
+        if (shouldAutoOpen) autoOpenedChatRef.current = true
+        applyChatConfig(enabled, shouldAutoOpen)
       })
       .catch(() => {
-        setChatEnabled(false)
+        applyChatConfig(false, false)
       })
   }
 
@@ -81,7 +74,7 @@ export default function MainPage() {
   }, [])
 
   useEffect(() => {
-    syncAgentConfig()
+    syncAgentConfig(session > 0)
   }, [session])
 
   useEffect(() => {
@@ -90,7 +83,7 @@ export default function MainPage() {
 
   useDidShow(() => {
     setDrawerTravel(getDrawerTravel())
-    syncAgentConfig()
+    syncAgentConfig(true)
     pageShowCountRef.current += 1
     const next = pageShowCountRef.current
     console.log('[MainShell] PAGE_SHOW', { count: next })
@@ -132,6 +125,19 @@ export default function MainPage() {
 
   const drawerClass =
     chatEnabled && active === 'chat' && drawerPhase !== 'closed' ? `is-drawer-${drawerPhase}` : ''
+  // The APK WebView shrinks above the keyboard: hide the tab bar so it never floats over the composer.
+  const keyboardOpen = useChatKeyboard(state => state.height > 0)
+  const keyboardClass =
+    process.env.TARO_ENV === 'h5' && keyboardOpen && active === 'chat' ? 'is-keyboard' : ''
+
+  if (!configLoaded) {
+    return (
+      <ThemeView
+        className="main-shell"
+        style={{ '--chat-drawer-offset': `${drawerTravel}px` } as CSSProperties}
+      />
+    )
+  }
 
   return (
     <ThemeView
@@ -171,7 +177,7 @@ export default function MainPage() {
         ) : null}
       </View>
       {(!chatEnabled || active !== 'chat' || process.env.TARO_ENV !== 'weapp') && (
-        <DrawerMotionView className={`main-shell__navigation ${drawerClass}`}>
+        <DrawerMotionView className={`main-shell__navigation ${drawerClass} ${keyboardClass}`}>
           <TabBar />
         </DrawerMotionView>
       )}
