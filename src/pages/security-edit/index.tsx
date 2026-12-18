@@ -49,7 +49,7 @@ export default function SecurityEditPage() {
     }
     setSending(true)
     try {
-      await authApi.sendCode(email)
+      await authApi.sendCode(email, mode === 'reset' ? 'reset' : 'bind')
       notify(t('login.codeSent'))
     } catch (error) {
       notify(error instanceof Error ? error.message : t('accountSettings.sendCodeError'))
