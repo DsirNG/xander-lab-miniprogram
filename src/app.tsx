@@ -16,7 +16,9 @@ export default function App({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setupAppUpdateManager()
-    void preloadAgentConfig()
+    if (process.env.TARO_ENV !== 'weapp') {
+      void preloadAgentConfig()
+    }
     refreshUser().catch(() => undefined)
   }, [refreshUser])
 

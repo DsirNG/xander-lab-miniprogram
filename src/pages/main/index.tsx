@@ -11,7 +11,13 @@ import { preloadAgentConfig } from '@/api/agentConfigBootstrap'
 import { TabBar } from '@/components/TabBar'
 import { useTabBarStore } from '@/store/tabBar'
 import { useChatKeyboard } from '@/store/chatKeyboard'
-import { DEFAULT_FALLBACK_TAB, TAB_ITEMS, type TabKey } from '@/utils/tabBarRoute'
+import {
+  DEFAULT_FALLBACK_TAB,
+  isTabAllowed,
+  isWeappMinimalShell,
+  TAB_ITEMS,
+  type TabKey,
+} from '@/utils/tabBarRoute'
 import { ChatPanel } from './panels/ChatPanel'
 import type { ChatDrawerPhase } from '@/features/chat/ChatContent'
 import { ProfilePanel } from './panels/ProfilePanel'
@@ -24,6 +30,7 @@ function isTabKey(value?: string): value is TabKey {
 }
 
 export default function MainPage() {
+  const minimalWeapp = isWeappMinimalShell()
   const session = useSessionVersion()
   const signedIn = hasSession()
   const active = useTabBarStore(state => state.active)
@@ -50,6 +57,7 @@ export default function MainPage() {
   })
 
   const syncAgentConfig = (force = false) => {
+    if (minimalWeapp) return
     void preloadAgentConfig(force)
       .then(enabled => {
         const shouldAutoOpen =
@@ -74,16 +82,19 @@ export default function MainPage() {
   }, [])
 
   useEffect(() => {
+    if (minimalWeapp) return
     syncAgentConfig(session > 0)
-  }, [session])
+  }, [minimalWeapp, session])
 
   useEffect(() => {
     console.log('[MainShell] ACTIVE_CHANGE', { active })
   }, [active])
 
   useDidShow(() => {
-    setDrawerTravel(getDrawerTravel())
-    syncAgentConfig(true)
+    if (!minimalWeapp) {
+      setDrawerTravel(getDrawerTravel())
+      syncAgentConfig(true)
+    }
     pageShowCountRef.current += 1
     const next = pageShowCountRef.current
     console.log('[MainShell] PAGE_SHOW', { count: next })
@@ -103,8 +114,9 @@ export default function MainPage() {
     const tab = options?.tab
     if (isTabKey(tab)) {
       explicitTabRef.current = true
-      const targetTab =
-        tab === 'chat' && !useTabBarStore.getState().chatEnabled ? DEFAULT_FALLBACK_TAB : tab
+      const targetTab = isTabAllowed(tab, useTabBarStore.getState().chatEnabled, minimalWeapp)
+        ? tab
+        : DEFAULT_FALLBACK_TAB
       if (targetTab === 'user' && !ensureLogin(() => setActive(targetTab))) return
       markVisited(targetTab)
       setActive(targetTab)
@@ -119,18 +131,22 @@ export default function MainPage() {
   useEffect(() => {
     setDrawerPhase('closed')
     if (!signedIn && useTabBarStore.getState().active === 'user') {
-      setActive(useTabBarStore.getState().chatEnabled ? 'chat' : DEFAULT_FALLBACK_TAB)
+      setActive(
+        !minimalWeapp && useTabBarStore.getState().chatEnabled ? 'chat' : DEFAULT_FALLBACK_TAB,
+      )
     }
-  }, [session, signedIn, setActive])
+  }, [minimalWeapp, session, signedIn, setActive])
 
   const drawerClass =
-    chatEnabled && active === 'chat' && drawerPhase !== 'closed' ? `is-drawer-${drawerPhase}` : ''
+    !minimalWeapp && chatEnabled && active === 'chat' && drawerPhase !== 'closed'
+      ? `is-drawer-${drawerPhase}`
+      : ''
   // The APK WebView shrinks above the keyboard: hide the tab bar so it never floats over the composer.
   const keyboardOpen = useChatKeyboard(state => state.height > 0)
   const keyboardClass =
     process.env.TARO_ENV === 'h5' && keyboardOpen && active === 'chat' ? 'is-keyboard' : ''
 
-  if (!configLoaded) {
+  if (!minimalWeapp && !configLoaded) {
     return (
       <ThemeView
         className="main-shell"
@@ -145,7 +161,7 @@ export default function MainPage() {
       style={{ '--chat-drawer-offset': `${drawerTravel}px` } as CSSProperties}
     >
       <View className="main-shell__content">
-        {chatEnabled ? (
+        {!minimalWeapp && chatEnabled ? (
           <ChatPanel
             key={`chat:${session}`}
             active={active === 'chat'}
@@ -153,7 +169,7 @@ export default function MainPage() {
             onDrawerPhaseChange={setDrawerPhase}
           />
         ) : null}
-        {visited.has('files') || active === 'files' ? (
+        {!minimalWeapp && (visited.has('files') || active === 'files') ? (
           <FilesPanel
             key={`files:${session}`}
             active={active === 'files'}
@@ -176,7 +192,7 @@ export default function MainPage() {
           />
         ) : null}
       </View>
-      {(!chatEnabled || active !== 'chat' || process.env.TARO_ENV !== 'weapp') && (
+      {(minimalWeapp || !chatEnabled || active !== 'chat' || process.env.TARO_ENV !== 'weapp') && (
         <DrawerMotionView className={`main-shell__navigation ${drawerClass} ${keyboardClass}`}>
           <TabBar />
         </DrawerMotionView>

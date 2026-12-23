@@ -13,15 +13,23 @@ export function BlogHeader({ controller }: { controller: BlogController }) {
     popularTags,
     category,
     tag,
+    contentType,
     searchInput,
     search,
     setSearchInput,
+    setContentType,
     submitSearch,
     selectAll,
     selectCategory,
     selectTag,
     clearFilters,
   } = controller
+
+  const contentTypeOptions: Array<{ key: 'all' | 'article' | 'image_text'; label: string }> = [
+    { key: 'all', label: t('ui.all') },
+    { key: 'article', label: t('ui.articlePost') },
+    { key: 'image_text', label: t('ui.imageText') },
+  ]
 
   return (
     <View className="blog-sticky-header">
@@ -47,6 +55,18 @@ export function BlogHeader({ controller }: { controller: BlogController }) {
             {t('ui.clear')}
           </Text>
         ) : null}
+      </View>
+
+      <View className="blog-type-tabs">
+        {contentTypeOptions.map(option => (
+          <Text
+            key={option.key}
+            className={`blog-type-tab ${contentType === option.key ? 'active' : ''}`}
+            onClick={() => setContentType(option.key)}
+          >
+            {option.label}
+          </Text>
+        ))}
       </View>
 
       {taxonomyLoading && categories.length === 0 && popularTags.length === 0 ? (
@@ -102,13 +122,24 @@ export function BlogHeader({ controller }: { controller: BlogController }) {
 
 export function BlogFeed({ controller }: { controller: BlogController }) {
   useLocale()
-  const { articles, category, tag, search, total, loading, loadedOnce, clearFilters } = controller
-  const hasFilter = Boolean(search || category || tag)
+  const {
+    articles,
+    filteredArticles,
+    category,
+    tag,
+    contentType,
+    search,
+    total,
+    loading,
+    loadedOnce,
+    clearFilters,
+  } = controller
+  const hasFilter = Boolean(search || category || tag || contentType !== 'all')
 
   return (
     <View className="blog-feed">
       {(loading || !loadedOnce) && articles.length === 0 ? <Skeleton layout="articles" /> : null}
-      {loadedOnce && !loading && articles.length === 0 ? (
+      {loadedOnce && !loading && filteredArticles.length === 0 ? (
         <View className="empty-state">
           <Text className="empty-title">{t('ui.noMatchingArticles')}</Text>
           <Text className="empty-desc">{t('ui.tryAnotherKeywordOrClearYourFilters')}</Text>
@@ -119,11 +150,11 @@ export function BlogFeed({ controller }: { controller: BlogController }) {
           ) : null}
         </View>
       ) : null}
-      {articles.map(article => (
+      {filteredArticles.map(article => (
         <ArticleCard key={article.id} article={article} />
       ))}
       {loading && articles.length > 0 ? <Skeleton layout="articles" count={1} /> : null}
-      {loadedOnce && !loading && articles.length > 0 && articles.length >= total ? (
+      {loadedOnce && !loading && filteredArticles.length > 0 && articles.length >= total ? (
         <Text className="data-state">{t('ui.allArticlesShown')}</Text>
       ) : null}
     </View>

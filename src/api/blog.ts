@@ -16,6 +16,8 @@ export type Article = {
   views: number
   status?: number
   coverImage?: string | null
+  postType?: 'article' | 'image_text' | string | null
+  images?: string[] | null
   csdnSynced?: boolean
   juejinSynced?: boolean
 }

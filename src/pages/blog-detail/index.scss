@@ -31,9 +31,70 @@
   margin-top: var(--space-6);
 }
 
+.detail-gallery {
+  position: relative;
+  margin-top: var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-muted);
+}
+
+.detail-gallery__swiper {
+  width: 100%;
+  height: 360px;
+}
+
+.detail-gallery__slide {
+  width: 100%;
+  height: 100%;
+}
+
+.detail-gallery__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.detail-gallery__counter {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(24, 24, 27, 0.64);
+  color: #ffffff;
+  font-size: var(--text-micro);
+  font-weight: 600;
+}
+
+.detail-cover {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-muted);
+}
+
+.detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: var(--space-3);
+}
+
+.detail-kind-badge {
+  display: inline-flex;
+  padding: 2px var(--space-2);
+  border-radius: 6px;
+  background: var(--color-ink);
+  color: var(--color-on-accent);
+  font-size: var(--text-micro);
+  font-weight: 600;
+}
+
 .detail-category {
   display: inline-flex;
-  margin-top: var(--space-3);
   padding: 2px var(--space-2);
   border: 0;
   border-radius: 6px;
@@ -45,4 +106,23 @@
 
 .detail-tags {
   margin: var(--space-4) 0 0;
+}
+
+.detail-inline-image-wrap {
+  margin: var(--space-3) 0;
+}
+
+.detail-inline-image {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+
+.detail-inline-caption {
+  display: block;
+  margin-top: 6px;
+  color: var(--color-ink-muted);
+  font-size: var(--text-micro);
+  text-align: center;
 }

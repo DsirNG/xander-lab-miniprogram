@@ -1,7 +1,7 @@
 import { ensureLogin } from '@/store/user'
 import { create } from 'zustand'
 import Taro from '@tarojs/taro'
-import { DEFAULT_FALLBACK_TAB, type TabKey } from '@/utils/tabBarRoute'
+import { DEFAULT_FALLBACK_TAB, isTabAllowed, type TabKey } from '@/utils/tabBarRoute'
 
 type TabBarState = {
   active: TabKey
@@ -61,7 +61,7 @@ export const useTabBarStore = create<TabBarState>(set => ({
 /** Centralized top-level navigation action used by the TabBar and in-panel shortcuts. */
 export function navigateToTab(tab: TabKey, vibration: 'light' | 'medium' | 'heavy' = 'light') {
   const state = useTabBarStore.getState()
-  if (tab === 'chat' && !state.chatEnabled) return false
+  if (!isTabAllowed(tab, state.chatEnabled)) return false
   if (tab === 'user' && !ensureLogin(() => navigateToTab(tab, vibration))) return false
   if (state.active === tab) {
     // Refresh the active panel without changing the selected indicator.

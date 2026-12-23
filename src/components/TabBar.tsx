@@ -207,7 +207,7 @@ function TabBarBase() {
 
   return (
     <View
-      className="tab-bar"
+      className={`tab-bar ${tabCount <= 2 ? 'tab-bar--compact' : ''}`}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchCancel}

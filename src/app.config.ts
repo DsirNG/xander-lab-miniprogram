@@ -1,8 +1,6 @@
 const mainPages = ['pages/main/index', 'pages/login/index', 'pages/legal/index']
 
-const secondaryRoots = [
-  'pages/artifact-preview',
-  'pages/presentation',
+const sharedSecondaryRoots = [
   'pages/scan-login',
   'pages/scan-payment',
   'pages/blog-detail',
@@ -30,14 +28,18 @@ const secondaryRoots = [
   // 'pages/recitation-history',
 ]
 
+const nonWeappSecondaryRoots = ['pages/artifact-preview', 'pages/presentation']
+
 const isWeapp = process.env.TARO_ENV === 'weapp'
+const secondaryRoots = isWeapp
+  ? sharedSecondaryRoots
+  : [...nonWeappSecondaryRoots, ...sharedSecondaryRoots]
 
 export default defineAppConfig({
   renderer: 'webview',
   pages: isWeapp ? mainPages : [...mainPages, ...secondaryRoots.map(root => `${root}/index`)],
   ...(isWeapp
     ? {
-        usingComponents: { 'native-chat-drawer': './native/chat-drawer/index' },
         darkmode: true,
         themeLocation: 'theme.json',
         subPackages: secondaryRoots.map(root => ({ root, pages: ['index'] })),

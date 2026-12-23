@@ -1,12 +1,14 @@
 import { t } from '@/i18n'
 import Taro from '@tarojs/taro'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { blogApi, type Article, type Category, type Tag } from '@/api/blog'
 import { ArticleListRequests } from './articleListRequests'
+import { resolveArticleMedia, type PostKind } from './postMedia'
 import { usePanelActive } from '@/hooks/usePanelActive'
 
 const PAGE_SIZE = 10
 type ArticleFilters = { search: string; category: string; tag: string }
+export type ContentTypeFilter = 'all' | PostKind
 
 function showToast(title: string) {
   Taro.showToast({ title, icon: 'none' })
@@ -32,6 +34,7 @@ export function useBlogController(
   const [popularTags, setPopularTags] = useState<Tag[]>([])
   const [category, setCategory] = useState('')
   const [tag, setTag] = useState(() => decodeInitialTag(initialTag))
+  const [contentType, setContentType] = useState<ContentTypeFilter>('all')
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -146,6 +149,7 @@ export function useBlogController(
   )
 
   const selectAll = useCallback(() => {
+    setContentType('all')
     updateFilters({ search: '', category: '', tag: '' })
     setSearchInput('')
   }, [updateFilters])
@@ -173,19 +177,27 @@ export function useBlogController(
     void load(page + 1, true, currentFilters())
   }, [active, articles.length, currentFilters, load, loading, page, total])
 
+  const filteredArticles = useMemo(() => {
+    if (contentType === 'all') return articles
+    return articles.filter(item => resolveArticleMedia(item).kind === contentType)
+  }, [articles, contentType])
+
   return {
     articles,
+    filteredArticles,
     taxonomyLoading,
     categories,
     popularTags,
     category,
     tag,
+    contentType,
     searchInput,
     search,
     total,
     loading,
     loadedOnce,
     setSearchInput,
+    setContentType,
     submitSearch,
     selectAll,
     selectCategory,

@@ -153,6 +153,13 @@
   transform-origin: center bottom;
 }
 
+.tab-bar--compact {
+  left: 0;
+  right: 0;
+  width: 224px;
+  margin: 0 auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pill-position,
   .active-pill,
