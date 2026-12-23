@@ -1,12 +1,14 @@
 import { Skeleton } from '@/components/Skeleton'
 import { t, useLocale } from '@/i18n'
-import { Input, Picker, ScrollView, Text, View } from '@tarojs/components'
+import { Input, ScrollView, Text, View } from '@tarojs/components'
+import { useState } from 'react'
 import { ArticleCard } from '@/components/ArticleCard'
 import { Icon } from '@/components/Icon'
 import type { BlogController } from './useBlogController'
 
 export function BlogHeader({ controller }: { controller: BlogController }) {
   useLocale()
+  const [typeMenuOpen, setTypeMenuOpen] = useState(false)
   const {
     taxonomyLoading,
     categories,
@@ -63,21 +65,44 @@ export function BlogHeader({ controller }: { controller: BlogController }) {
           ) : null}
         </View>
 
-        <Picker
-          mode="selector"
-          range={contentTypeOptions.map(option => option.label)}
-          value={activeTypeIndex}
-          onChange={event => {
-            const index = Number(event.detail.value)
-            const picked = contentTypeOptions[index]
-            if (picked) setContentType(picked.key)
-          }}
-        >
-          <View className={`blog-type-picker ${contentType !== 'all' ? 'is-filtered' : ''}`}>
+        <View className="blog-type-dropdown">
+          <View
+            className={`blog-type-picker ${contentType !== 'all' ? 'is-filtered' : ''} ${typeMenuOpen ? 'is-open' : ''}`}
+            onClick={() => setTypeMenuOpen(open => !open)}
+          >
             <Text className="blog-type-picker__label">{activeTypeOption.label}</Text>
             <Text className="blog-type-picker__caret">▾</Text>
           </View>
-        </Picker>
+
+          {typeMenuOpen ? (
+            <>
+              <View
+                className="blog-type-backdrop"
+                catchMove
+                onClick={() => setTypeMenuOpen(false)}
+              />
+              <View className="blog-type-menu">
+                {contentTypeOptions.map(option => {
+                  const selected = option.key === contentType
+                  return (
+                    <View
+                      key={option.key}
+                      className={`blog-type-option ${selected ? 'is-selected' : ''}`}
+                      hoverClass="blog-type-option--pressed"
+                      onClick={() => {
+                        setContentType(option.key)
+                        setTypeMenuOpen(false)
+                      }}
+                    >
+                      <Text className="blog-type-option__label">{option.label}</Text>
+                      {selected ? <Text className="blog-type-option__check">✓</Text> : null}
+                    </View>
+                  )
+                })}
+              </View>
+            </>
+          ) : null}
+        </View>
       </View>
 
       {taxonomyLoading && categories.length === 0 && popularTags.length === 0 ? (
