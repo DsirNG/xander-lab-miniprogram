@@ -1,9 +1,9 @@
 import { t, useLocale } from '@/i18n'
 import { Image, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { Article } from '@/api/blog'
-import { resolveArticleMedia } from '@/features/blog/postMedia'
+import { normalizeMediaUrl, resolveArticleMedia } from '@/features/blog/postMedia'
 import { Icon } from './Icon'
 
 type ArticleCardProps = {
@@ -13,10 +13,16 @@ type ArticleCardProps = {
 
 export function ArticleCard({ article, featured = false }: ArticleCardProps) {
   useLocale()
+  const [avatarFailed, setAvatarFailed] = useState(false)
   const media = useMemo(() => resolveArticleMedia(article), [article])
+  const authorAvatar = useMemo(
+    () => normalizeMediaUrl(article.authorAvatar),
+    [article.authorAvatar],
+  )
   const isImageText = media.kind === 'image_text' && media.images.length > 0
   const previewImages = isImageText ? media.images.slice(0, 3) : []
   const extraCount = isImageText ? Math.max(0, media.images.length - 3) : 0
+  const excerpt = (isImageText ? article.caption || article.summary : article.summary) || ''
 
   return (
     <View
@@ -39,7 +45,7 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
         {isImageText ? (
           <>
             <Text className="article-title">{article.title}</Text>
-            {article.summary ? <Text className="article-excerpt">{article.summary}</Text> : null}
+            {excerpt ? <Text className="article-excerpt">{excerpt}</Text> : null}
             <View
               className={`article-gallery article-gallery--count-${Math.min(previewImages.length, 3)}`}
             >
@@ -64,7 +70,7 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
           <View className="article-row">
             <View className="article-row__body">
               <Text className="article-title">{article.title}</Text>
-              {article.summary ? <Text className="article-excerpt">{article.summary}</Text> : null}
+              {excerpt ? <Text className="article-excerpt">{excerpt}</Text> : null}
             </View>
             <Image
               className="article-cover-thumb"
@@ -76,7 +82,7 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
         ) : (
           <>
             <Text className="article-title">{article.title}</Text>
-            {article.summary ? <Text className="article-excerpt">{article.summary}</Text> : null}
+            {excerpt ? <Text className="article-excerpt">{excerpt}</Text> : null}
           </>
         )}
 
@@ -92,7 +98,17 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
         <View className="meta">
           <View className="author">
             <View className="avatar-mini">
-              {(article.author || 'D').trim().charAt(0).toUpperCase()}
+              {authorAvatar && !avatarFailed ? (
+                <Image
+                  className="avatar-mini__img"
+                  src={authorAvatar}
+                  mode="aspectFill"
+                  lazyLoad
+                  onError={() => setAvatarFailed(true)}
+                />
+              ) : (
+                <Text>{(article.author || 'D').trim().charAt(0).toUpperCase()}</Text>
+              )}
             </View>
             <Text>{article.author}</Text>
           </View>

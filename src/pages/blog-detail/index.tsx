@@ -9,6 +9,7 @@ import { Icon } from '@/components/Icon'
 import { Markdown } from '@/components/Markdown'
 import { NavBar } from '@/components/NavBar'
 import {
+  normalizeMediaUrl,
   resolveArticleMedia,
   splitMarkdownBlocks,
   stripImagesFromMarkdown,
@@ -23,6 +24,7 @@ export default function BlogDetail() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [slideIndex, setSlideIndex] = useState(0)
+  const [avatarFailed, setAvatarFailed] = useState(false)
   const id = params.id
 
   const handleTagClick = (tag: string) => {
@@ -49,6 +51,7 @@ export default function BlogDetail() {
     }
     let active = true
     setSlideIndex(0)
+    setAvatarFailed(false)
     blogApi
       .getArticle(id)
       .then(data => {
@@ -67,6 +70,10 @@ export default function BlogDetail() {
   }, [id])
 
   const media = useMemo(() => (article ? resolveArticleMedia(article) : null), [article])
+  const authorAvatar = useMemo(
+    () => normalizeMediaUrl(article?.authorAvatar),
+    [article?.authorAvatar],
+  )
   const isImageText = Boolean(media && media.kind === 'image_text' && media.images.length > 0)
 
   const detailBlocks = useMemo(() => {
@@ -142,7 +149,18 @@ export default function BlogDetail() {
 
           <Text className="detail-title">{article.title}</Text>
           <View className="detail-meta">
-            <View className="avatar-mini">X</View>
+            <View className="avatar-mini">
+              {authorAvatar && !avatarFailed ? (
+                <Image
+                  className="avatar-mini__img"
+                  src={authorAvatar}
+                  mode="aspectFill"
+                  onError={() => setAvatarFailed(true)}
+                />
+              ) : (
+                <Text>{(article.author || 'D').trim().charAt(0).toUpperCase()}</Text>
+              )}
+            </View>
             <Text>{article.author}</Text>
             <Text>· {article.date}</Text>
             <Text>

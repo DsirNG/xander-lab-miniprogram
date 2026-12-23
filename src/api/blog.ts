@@ -10,14 +10,18 @@ export type Article = {
   tags: string[]
   userId: number
   author: string
+  authorHandle?: string | null
+  authorAvatar?: string | null
+  authorVerified?: boolean
   date: string
   readTime: string
   tips: string | null
   views: number
   status?: number
   coverImage?: string | null
-  postType?: 'article' | 'image_text' | string | null
+  postType?: 'article' | 'picture' | 'image_text' | string | null
   images?: string[] | null
+  caption?: string | null
   csdnSynced?: boolean
   juejinSynced?: boolean
 }

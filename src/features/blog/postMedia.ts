@@ -14,6 +14,8 @@ export type MarkdownBlock =
   | { type: 'image'; url: string; alt: string }
 
 const IMAGE_TEXT_TYPE_SET = new Set([
+  'picture',
+  'newspic',
   'image_text',
   'image-text',
   'imagetext',
@@ -30,6 +32,13 @@ const IMAGE_TEXT_TAXONOMY_SET = new Set(['图文', '图集', 'image-text', 'imag
 const MARKDOWN_IMAGE_GLOBAL = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g
 const HTML_IMAGE_GLOBAL = /<img\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi
 const STANDALONE_IMAGE_LINE = /^\s*!\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)\s*$/
+
+const PICTURE_MARKER_RE = /<!--\s*post[_-]?type\s*:\s*(?:picture|newspic|gallery)\s*-->/i
+const ARTICLE_MARKER_RE = /<!--\s*post[_-]?type\s*:\s*article\s*-->/i
+const FRONTMATTER_PICTURE_RE =
+  /^---\s*[\r\n]+[\s\S]*?\b(?:type|postType|post_type)\s*:\s*(?:picture|newspic|gallery)\b[\s\S]*?[\r\n]+---/i
+const FRONTMATTER_ARTICLE_RE =
+  /^---\s*[\r\n]+[\s\S]*?\b(?:type|postType|post_type)\s*:\s*article\b[\s\S]*?[\r\n]+---/i
 
 export function normalizeMediaUrl(url: string | null | undefined, origin = API_ORIGIN): string {
   const trimmed = (url || '').trim()
@@ -109,15 +118,21 @@ export function resolveArticleMedia(
   }
 
   const explicitType = (article.postType || '').trim().toLowerCase()
+  const content = article.content || ''
+  const forcedArticle = ARTICLE_MARKER_RE.test(content) || FRONTMATTER_ARTICLE_RE.test(content)
+  const markedPicture =
+    !forcedArticle && (PICTURE_MARKER_RE.test(content) || FRONTMATTER_PICTURE_RE.test(content))
   let kind: PostKind = 'article'
 
   if (explicitType) {
-    kind = IMAGE_TEXT_TYPE_SET.has(explicitType) ? 'image_text' : 'article'
-  } else if (Array.isArray(article.images) && article.images.length > 0) {
+    kind = !forcedArticle && IMAGE_TEXT_TYPE_SET.has(explicitType) ? 'image_text' : 'article'
+  } else if (markedPicture && images.length > 0) {
     kind = 'image_text'
-  } else if (images.length > 0 && hasImageTextTaxonomy(article)) {
+  } else if (Array.isArray(article.images) && article.images.length > 0 && !forcedArticle) {
     kind = 'image_text'
-  } else if (images.length >= 2 && plainTextLength(article.content) <= 500) {
+  } else if (images.length > 0 && hasImageTextTaxonomy(article) && !forcedArticle) {
+    kind = 'image_text'
+  } else if (!forcedArticle && (images.length >= 6 || (images.length >= 2 && plainTextLength(content) <= 800))) {
     kind = 'image_text'
   }
 
@@ -137,9 +152,12 @@ export function stripImagesFromMarkdown(
   if (urlsToStrip.length === 0) return content.trim()
   const stripSet = new Set(urlsToStrip.map(url => normalizeMediaUrl(url, origin)).filter(Boolean))
 
-  const withoutMd = content.replace(MARKDOWN_IMAGE_GLOBAL, (full, _alt, url) =>
-    stripSet.has(normalizeMediaUrl(url, origin)) ? '' : full,
-  )
+  const withoutMd = content
+    .replace(FRONTMATTER_PICTURE_RE, '')
+    .replace(PICTURE_MARKER_RE, '')
+    .replace(MARKDOWN_IMAGE_GLOBAL, (full, _alt, url) =>
+      stripSet.has(normalizeMediaUrl(url, origin)) ? '' : full,
+    )
   const withoutHtml = withoutMd.replace(HTML_IMAGE_GLOBAL, (full, url) =>
     stripSet.has(normalizeMediaUrl(url, origin)) ? '' : full,
   )

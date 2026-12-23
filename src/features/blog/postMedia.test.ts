@@ -35,7 +35,25 @@ describe('postMedia', () => {
     ])
   })
 
-  it('detects image_text from explicit postType, images array, taxonomy, or short multi-image post', () => {
+  it('detects image_text from explicit postType (picture/image_text), images array, taxonomy, or short multi-image post', () => {
+    const picturePost = resolveArticleMedia(
+      {
+        postType: 'picture',
+        images: ['/a.jpg', '/b.jpg'],
+        coverImage: null,
+        content: null,
+        category: 'life',
+        categoryName: '随笔',
+        tags: [],
+      },
+      ORIGIN,
+    )
+    expect(picturePost.kind).toBe('image_text')
+    expect(picturePost.images).toEqual([
+      'https://api.example.com/a.jpg',
+      'https://api.example.com/b.jpg',
+    ])
+
     const explicit = resolveArticleMedia(
       {
         postType: 'image_text',
