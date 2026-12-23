@@ -1,6 +1,6 @@
 import { Skeleton } from '@/components/Skeleton'
 import { t, useLocale } from '@/i18n'
-import { Input, ScrollView, Text, View } from '@tarojs/components'
+import { Input, Picker, ScrollView, Text, View } from '@tarojs/components'
 import { ArticleCard } from '@/components/ArticleCard'
 import { Icon } from '@/components/Icon'
 import type { BlogController } from './useBlogController'
@@ -30,43 +30,54 @@ export function BlogHeader({ controller }: { controller: BlogController }) {
     { key: 'article', label: t('ui.articlePost') },
     { key: 'image_text', label: t('ui.imageText') },
   ]
+  const activeTypeIndex = Math.max(
+    0,
+    contentTypeOptions.findIndex(option => option.key === contentType),
+  )
+  const activeTypeOption = contentTypeOptions[activeTypeIndex] ?? contentTypeOptions[0]
 
   return (
     <View className="blog-sticky-header">
-      <View className="inline-search blog-search">
-        <Icon name="search" />
-        <Input
-          className="inline-search-input"
-          placeholder={t('ui.searchArticlesTagsOrKeywords')}
-          placeholderClass="search-placeholder"
-          value={searchInput}
-          onInput={e => setSearchInput(e.detail.value)}
-          onConfirm={e => submitSearch(e.detail.value)}
-          confirmType="search"
-        />
-        {searchInput ? (
-          <Text
-            className="search-clear"
-            onClick={() => {
-              setSearchInput('')
-              submitSearch('')
-            }}
-          >
-            {t('ui.clear')}
-          </Text>
-        ) : null}
-      </View>
+      <View className="blog-search-row">
+        <View className="inline-search blog-search">
+          <Icon name="search" />
+          <Input
+            className="inline-search-input"
+            placeholder={t('ui.searchArticlesTagsOrKeywords')}
+            placeholderClass="search-placeholder"
+            value={searchInput}
+            onInput={e => setSearchInput(e.detail.value)}
+            onConfirm={e => submitSearch(e.detail.value)}
+            confirmType="search"
+          />
+          {searchInput ? (
+            <Text
+              className="search-clear"
+              onClick={() => {
+                setSearchInput('')
+                submitSearch('')
+              }}
+            >
+              {t('ui.clear')}
+            </Text>
+          ) : null}
+        </View>
 
-      <View className="blog-type-tabs">
-        {contentTypeOptions.map(option => (
-          <Text
-            key={option.key}
-            className={`blog-type-tab ${contentType === option.key ? 'active' : ''}`}
-            onClick={() => setContentType(option.key)}
-          >
-            {option.label}
-          </Text>
-        ))}
+        <Picker
+          mode="selector"
+          range={contentTypeOptions.map(option => option.label)}
+          value={activeTypeIndex}
+          onChange={event => {
+            const index = Number(event.detail.value)
+            const picked = contentTypeOptions[index]
+            if (picked) setContentType(picked.key)
+          }}
+        >
+          <View className={`blog-type-picker ${contentType !== 'all' ? 'is-filtered' : ''}`}>
+            <Text className="blog-type-picker__label">{activeTypeOption.label}</Text>
+            <Text className="blog-type-picker__caret">▾</Text>
+          </View>
+        </Picker>
       </View>
 
       {taxonomyLoading && categories.length === 0 && popularTags.length === 0 ? (
