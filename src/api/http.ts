@@ -11,7 +11,7 @@ type ApiResult<T> = {
   data: T
 }
 
-export const API_SERVER_ORIGIN = 'https://api.xiaodongding.dpdns.org'
+export const API_SERVER_ORIGIN = 'https://api.lyraora.com'
 export const API_ORIGIN =
   process.env.TARO_ENV === 'h5' ? process.env.TARO_APP_API_ORIGIN || '' : API_SERVER_ORIGIN
 

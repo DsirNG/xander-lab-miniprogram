@@ -10,7 +10,7 @@
 
 聊天 WebSocket 与普通 API 共用 `src/api/http.ts` 中的 `API_SERVER_ORIGIN`。
 新消息 SSE 连续 45 秒没有事件时，读取一次会话快照；仍在运行则通过 WebSocket 接续，不重发消息，也不中断原生成请求。WebSocket 建连或接收（含心跳回执）超过 45 秒无响应时，关闭失活连接并按指数退避重连。
-微信正式环境的 socket 合法域名需包含 `wss://api.xiaodongding.dpdns.org`。
+微信正式环境的 socket 合法域名需包含 `wss://api.lyraora.com`。
 这是统一客户端连接入口，并未关闭旧域名，也未改变 WebSocket 协议。
 
 基于 Taro 4、React 18 和 TypeScript 的微信/支付宝小程序，功能对齐 PC 端 DinQorAI 平台。同一套代码构建双端：`@tarojs/plugin-platform-weapp` + `@tarojs/plugin-platform-alipay`。
@@ -40,7 +40,7 @@ pnpm dev:h5
 
 ## 后端接口
 
-数据与 PC 端共用同一后端（默认 `https://api.dinqor.cn`，可在 `src/api/http.ts` 调整）。H5 开发环境通过本地代理访问后端；微信/支付宝小程序直接请求线上域名，发布前需在微信公众平台 / 支付宝开放平台把该域名加入 request 合法域名。
+数据与 PC 端共用同一后端，小程序统一通过 `https://api.lyraora.com` 网关访问，入口定义在 `src/api/http.ts`。普通请求、文件上传、登录刷新和 SSE 共用该入口，WebSocket 使用对应的 `wss://api.lyraora.com`；后端服务调整由网关配置处理。H5 开发环境通过本地代理访问同一后端；微信/支付宝小程序直接请求线上域名，发布前需在微信公众平台 / 支付宝开放平台把该域名加入 request、uploadFile 和 downloadFile 合法域名，并在微信后台配置对应的 socket 合法域名。
 
 ## 登录（微信一键登录）
 

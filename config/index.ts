@@ -33,7 +33,7 @@ export default defineConfig({
       port: 10086,
       proxy: {
         '/api': {
-          target: 'https://api.xiaodongding.dpdns.org',
+          target: 'https://api.lyraora.com',
           changeOrigin: true,
         },
       },
